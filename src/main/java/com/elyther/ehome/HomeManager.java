@@ -4,8 +4,14 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerMoveEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.HashMap;
@@ -13,13 +19,19 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-public class HomeManager {
+public class HomeManager implements Listener {
 
     private final EHome plugin;
     private final HomeStorage storage;
 
     // Player UUID -> Home Slot -> Home
     private final Map<UUID, Map<Integer, Home>> homes = new HashMap<>();
+
+    // Players currently waiting for teleport
+    private final Map<UUID, BukkitRunnable> pendingTeleports = new HashMap<>();
+
+    // Location where teleport countdown started
+    private final Map<UUID, Location> teleportStartLocations = new HashMap<>();
 
     public HomeManager(EHome plugin, HomeStorage storage) {
         this.plugin = plugin;
@@ -33,8 +45,8 @@ public class HomeManager {
      */
     private void loadHomes() {
 
-        // We load homes when players are needed.
-        // This method intentionally keeps the cache clean.
+        // Homes are loaded when a player is needed.
+        // This keeps the cache clean.
     }
 
     /**
@@ -148,12 +160,12 @@ public class HomeManager {
      * Returns the maximum number of homes a player can use.
      *
      * Normal players:
-     * config -> homes.default
+     * homes.default
      *
      * VIP:
-     * config -> homes.vip.amount
+     * homes.vip.amount
      *
-     * Maximum possible slots are always 5.
+     * Maximum possible slots: 5
      */
     public int getMaxHomes(Player player) {
 
@@ -166,7 +178,10 @@ public class HomeManager {
                 .getBoolean("homes.vip.enabled", true);
 
         String vipPermission = plugin.getConfig()
-                .getString("homes.vip.permission", "ehome.vip");
+                .getString(
+                        "homes.vip.permission",
+                        "ehome.vip"
+                );
 
         int vipAmount = plugin.getConfig()
                 .getInt("homes.vip.amount", 5);
@@ -195,11 +210,30 @@ public class HomeManager {
     }
 
     /**
-     * Teleports the player to a home after the configured countdown.
+     * Checks whether this player currently has
+     * a teleport countdown running.
+     */
+    public boolean isTeleporting(Player player) {
+        return pendingTeleports.containsKey(player.getUniqueId());
+    }
+
+    /**
+     * Teleports the player to a home after
+     * the configured countdown.
+     *
+     * Moving cancels the teleport.
      */
     public void teleportToHome(Player player, int slot) {
 
-        Home home = getHome(player.getUniqueId(), slot);
+        UUID uuid = player.getUniqueId();
+
+        /*
+         * Prevent multiple teleport countdowns
+         * for the same player.
+         */
+        cancelTeleport(player, false);
+
+        Home home = getHome(uuid, slot);
 
         if (home == null) {
             sendMessage(player, "messages.home-not-set");
@@ -222,8 +256,22 @@ public class HomeManager {
                 home.pitch()
         );
 
+        /*
+         * Save the location where the countdown started.
+         */
+        Location startLocation =
+                player.getLocation().clone();
+
+        teleportStartLocations.put(
+                uuid,
+                startLocation
+        );
+
         int countdown = plugin.getConfig()
-                .getInt("teleport.countdown", 3);
+                .getInt(
+                        "teleport.countdown",
+                        3
+                );
 
         if (countdown < 1) {
             countdown = 1;
@@ -231,153 +279,344 @@ public class HomeManager {
 
         final int finalCountdown = countdown;
 
-        new BukkitRunnable() {
+        BukkitRunnable task = new BukkitRunnable() {
 
             int seconds = finalCountdown;
 
             @Override
             public void run() {
 
+                /*
+                 * Player left the server.
+                 */
                 if (!player.isOnline()) {
+
+                    pendingTeleports.remove(uuid);
+                    teleportStartLocations.remove(uuid);
+
                     cancel();
                     return;
                 }
 
-                if (seconds > 0) {
+                /*
+                 * Check movement every second.
+                 *
+                 * PlayerMoveEvent also checks movement instantly,
+                 * but this is an additional safety check.
+                 */
+                if (hasPlayerMoved(player, startLocation)) {
 
-                    String message = plugin.getConfig()
-                            .getString(
-                                    "teleport.countdown-message",
-                                    "&bTeleporting in &f%seconds%&b..."
-                            );
+                    cancelTeleport(player, true);
 
-                    message = message.replace(
-                            "%seconds%",
-                            String.valueOf(seconds)
-                    );
-
-                    sendActionBar(player, message);
-
-                    playCountdownSound(player);
-
-                    seconds--;
+                    cancel();
                     return;
                 }
 
-                player.teleportAsync(target).thenAccept(success -> {
+                /*
+                 * Countdown finished.
+                 */
+                if (seconds <= 0) {
 
-                    if (success) {
+                    pendingTeleports.remove(uuid);
+                    teleportStartLocations.remove(uuid);
 
-                        String message = plugin.getConfig()
+                    player.teleportAsync(target)
+                            .thenAccept(success -> {
+
+                                if (success) {
+
+                                    String message =
+                                            plugin.getConfig()
+                                                    .getString(
+                                                            "messages.teleported",
+                                                            "&aTeleported!"
+                                                    );
+
+                                    sendActionBar(
+                                            player,
+                                            message
+                                    );
+
+                                    playSound(
+                                            player,
+                                            "teleport.teleport-sound",
+                                            "ENTITY_ENDERMAN_TELEPORT"
+                                    );
+
+                                } else {
+
+                                    sendMessage(
+                                            player,
+                                            "messages.teleport-failed"
+                                    );
+                                }
+                            });
+
+                    cancel();
+                    return;
+                }
+
+                /*
+                 * Countdown message.
+                 */
+                String message =
+                        plugin.getConfig()
                                 .getString(
-                                        "messages.teleported",
-                                        "&aData synchronized successfully."
+                                        "teleport.countdown-message",
+                                        "&bTeleporting in &f%seconds%&b..."
                                 );
 
-                        sendActionBar(player, message);
+                message = message.replace(
+                        "%seconds%",
+                        String.valueOf(seconds)
+                );
 
-                        playTeleportSound(player);
+                sendActionBar(
+                        player,
+                        message
+                );
 
-                    } else {
-
-                        sendMessage(
-                                player,
-                                "messages.teleport-failed"
-                        );
-                    }
-                });
-
-                cancel();
-            }
-
-        }.runTaskTimer(plugin, 0L, 20L);
-    }
-
-    /**
-     * Plays countdown sound.
-     */
-    private void playCountdownSound(Player player) {
-
-        String soundName = plugin.getConfig()
-                .getString(
+                playSound(
+                        player,
                         "teleport.countdown-sound",
                         "BLOCK_NOTE_BLOCK_PLING"
                 );
 
-        try {
+                seconds--;
+            }
 
-            org.bukkit.Sound sound =
-                    org.bukkit.Sound.valueOf(soundName.toUpperCase());
+        };
 
-            player.playSound(
-                    player.getLocation(),
-                    sound,
-                    1.0f,
-                    1.0f
-            );
+        pendingTeleports.put(
+                uuid,
+                task
+        );
 
-        } catch (IllegalArgumentException ignored) {
-            // Invalid sound in config.
-        }
+        /*
+         * 20 ticks = 1 second.
+         */
+        task.runTaskTimer(
+                plugin,
+                0L,
+                20L
+        );
     }
 
     /**
-     * Plays teleport sound.
+     * Detects if the player changed position.
+     *
+     * Looking around does NOT cancel teleport.
      */
-    private void playTeleportSound(Player player) {
+    private boolean hasPlayerMoved(
+            Player player,
+            Location start
+    ) {
 
-        String soundName = plugin.getConfig()
-                .getString(
-                        "teleport.teleport-sound",
-                        "ENTITY_ENDERMAN_TELEPORT"
-                );
+        Location current =
+                player.getLocation();
 
-        try {
+        if (current.getWorld() == null
+                || start.getWorld() == null) {
 
-            org.bukkit.Sound sound =
-                    org.bukkit.Sound.valueOf(soundName.toUpperCase());
+            return true;
+        }
 
-            player.playSound(
-                    player.getLocation(),
-                    sound,
-                    1.0f,
-                    1.0f
+        if (!current.getWorld()
+                .getUID()
+                .equals(start.getWorld().getUID())) {
+
+            return true;
+        }
+
+        double xDifference =
+                current.getX() - start.getX();
+
+        double yDifference =
+                current.getY() - start.getY();
+
+        double zDifference =
+                current.getZ() - start.getZ();
+
+        double distanceSquared =
+                (xDifference * xDifference)
+                        + (yDifference * yDifference)
+                        + (zDifference * zDifference);
+
+        /*
+         * 0.01 = approximately 0.1 block movement.
+         */
+        return distanceSquared > 0.01;
+    }
+
+    /**
+     * PlayerMoveEvent.
+     *
+     * Teleport is cancelled immediately when
+     * the player actually moves.
+     */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPlayerMove(PlayerMoveEvent event) {
+
+        Player player = event.getPlayer();
+
+        UUID uuid = player.getUniqueId();
+
+        if (!pendingTeleports.containsKey(uuid)) {
+            return;
+        }
+
+        Location from = event.getFrom();
+        Location to = event.getTo();
+
+        if (to == null) {
+            return;
+        }
+
+        /*
+         * Only position movement cancels.
+         *
+         * Looking around is allowed.
+         */
+        boolean moved =
+                from.getX() != to.getX()
+                        || from.getY() != to.getY()
+                        || from.getZ() != to.getZ();
+
+        if (!moved) {
+            return;
+        }
+
+        cancelTeleport(player, true);
+    }
+
+    /**
+     * Cancel teleport when player leaves the server.
+     */
+    @EventHandler
+    public void onPlayerQuit(PlayerQuitEvent event) {
+
+        cancelTeleport(
+                event.getPlayer(),
+                false
+        );
+    }
+
+    /**
+     * Cancels a player's pending teleport.
+     */
+    public void cancelTeleport(
+            Player player,
+            boolean sendCancelMessage
+    ) {
+
+        UUID uuid = player.getUniqueId();
+
+        BukkitRunnable task =
+                pendingTeleports.remove(uuid);
+
+        if (task != null) {
+            task.cancel();
+        }
+
+        teleportStartLocations.remove(uuid);
+
+        if (sendCancelMessage) {
+
+            String message =
+                    plugin.getConfig()
+                            .getString(
+                                    "messages.teleport-cancelled",
+                                    "&cTeleport cancelled because you moved!"
+                            );
+
+            sendActionBar(
+                    player,
+                    message
             );
 
-        } catch (IllegalArgumentException ignored) {
-            // Invalid sound in config.
+            playSound(
+                    player,
+                    "teleport.cancel-sound",
+                    "ENTITY_VILLAGER_NO"
+            );
         }
     }
 
     /**
      * Sends an ActionBar message.
      *
-     * This appears just above the XP bar.
+     * ActionBar appears above the XP bar.
      */
-    public void sendActionBar(Player player, String message) {
+    public void sendActionBar(
+            Player player,
+            String message
+    ) {
 
-        String colored = plugin.color(message);
+        String colored =
+                plugin.color(message);
 
         Component component =
-                LegacyComponentSerializer.legacySection()
+                LegacyComponentSerializer
+                        .legacySection()
                         .deserialize(colored);
 
         player.sendActionBar(component);
     }
 
     /**
-     * Sends a normal chat message from lang.yml.
+     * Sends a normal chat message.
      */
-    public void sendMessage(Player player, String path) {
+    public void sendMessage(
+            Player player,
+            String path
+    ) {
 
-        String message = plugin.getConfig()
-                .getString(path);
+        String message =
+                plugin.getConfig()
+                        .getString(path);
 
         if (message == null) {
             message = path;
         }
 
-        player.sendMessage(plugin.color(message));
+        player.sendMessage(
+                plugin.color(message)
+        );
+    }
+
+    /**
+     * Plays a sound from config.
+     */
+    private void playSound(
+            Player player,
+            String configPath,
+            String defaultSound
+    ) {
+
+        String soundName =
+                plugin.getConfig()
+                        .getString(
+                                configPath,
+                                defaultSound
+                        );
+
+        try {
+
+            Sound sound =
+                    Sound.valueOf(
+                            soundName.toUpperCase()
+                    );
+
+            player.playSound(
+                    player.getLocation(),
+                    sound,
+                    1.0f,
+                    1.0f
+            );
+
+        } catch (IllegalArgumentException ignored) {
+            // Invalid sound name in config.
+        }
     }
 
     /**
