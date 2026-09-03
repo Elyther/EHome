@@ -25,8 +25,22 @@ public final class EHome extends JavaPlugin {
         // Initialize home manager
         homeManager = new HomeManager(this, homeStorage);
 
+        /*
+         * Register HomeManager as a listener.
+         *
+         * HomeManager handles:
+         * - Teleport countdown
+         * - Player movement cancellation
+         * - Player quit cancellation
+         */
+        getServer().getPluginManager().registerEvents(
+                homeManager,
+                this
+        );
+
         // Register commands
-        HomeCommand homeCommand = new HomeCommand(this, homeManager);
+        HomeCommand homeCommand =
+                new HomeCommand(this, homeManager);
 
         if (getCommand("home") != null) {
             getCommand("home").setExecutor(homeCommand);
@@ -61,6 +75,10 @@ public final class EHome extends JavaPlugin {
     @Override
     public void onDisable() {
 
+        /*
+         * Home data is stored in SQLite,
+         * so homes will NOT disappear after restart.
+         */
         if (homeStorage != null) {
             homeStorage.close();
         }
@@ -103,6 +121,9 @@ public final class EHome extends JavaPlugin {
                 )
         );
 
-        return ChatColor.translateAlternateColorCodes('&', text);
+        return ChatColor.translateAlternateColorCodes(
+                '&',
+                text
+        );
     }
 }
