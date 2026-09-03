@@ -1,0 +1,28 @@
+teleport:
+  countdown: 3
+
+  cancel-on-move: true
+
+  # false = yalnız yerini dəyişəndə ləğv olunur
+  # true = başını çevirmək də ləğv edir
+  cancel-on-rotate: false
+
+  countdown-message: "&bTeleporting in &f%seconds%&b..."
+
+  countdown-sound: "BLOCK_NOTE_BLOCK_PLING"
+
+  cancel-sound: "ENTITY_VILLAGER_NO"
+
+  teleport-sound: "ENTITY_ENDERMAN_TELEPORT"
+
+
+messages:
+  teleported: "&aYou have been teleported!"
+
+  teleport-cancelled: "&cTeleport cancelled because you moved!"
+
+  teleport-failed: "&cTeleport failed!"
+
+  world-not-found: "&cThe world of this home no longer exists!"
+
+  home-not-set: "&cThis home is not set!"
