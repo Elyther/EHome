@@ -1,97 +1,108 @@
 package com.elyther.ehome;
 
+import org.bukkit.ChatColor;
 import org.bukkit.plugin.java.JavaPlugin;
-
-import java.io.File;
 
 public final class EHome extends JavaPlugin {
 
-    private static EHome instance;
-
-    private HomeDatabase database;
+    private HomeStorage homeStorage;
     private HomeManager homeManager;
-    private HomeGUI homeGUI;
 
     @Override
     public void onEnable() {
 
-        instance = this;
-
+        // Create config.yml
         saveDefaultConfig();
+
+        // Create lang.yml if it does not exist
         saveResource("lang.yml", false);
 
-        if (!getDataFolder().exists()) {
-            getDataFolder().mkdirs();
+        // Initialize SQLite
+        homeStorage = new HomeStorage(this);
+        homeStorage.connect();
+        homeStorage.createTable();
+
+        // Initialize home manager
+        homeManager = new HomeManager(this, homeStorage);
+
+        // Register commands
+        HomeCommand homeCommand = new HomeCommand(this, homeManager);
+
+        if (getCommand("home") != null) {
+            getCommand("home").setExecutor(homeCommand);
+            getCommand("home").setTabCompleter(homeCommand);
         }
 
-        try {
-            database = new HomeDatabase(
-                    new File(getDataFolder(), "homes.db")
-            );
-
-            database.connect();
-            database.createTables();
-
-        } catch (Exception e) {
-
-            getLogger().severe("Could not initialize SQLite database!");
-            e.printStackTrace();
-
-            getServer().getPluginManager().disablePlugin(this);
-            return;
+        if (getCommand("sethome") != null) {
+            getCommand("sethome").setExecutor(homeCommand);
+            getCommand("sethome").setTabCompleter(homeCommand);
         }
 
-        homeManager = new HomeManager(this, database);
+        if (getCommand("delhome") != null) {
+            getCommand("delhome").setExecutor(homeCommand);
+            getCommand("delhome").setTabCompleter(homeCommand);
+        }
 
-        homeGUI = new HomeGUI(this, homeManager);
+        if (getCommand("homeadmin") != null) {
+            getCommand("homeadmin").setExecutor(homeCommand);
+            getCommand("homeadmin").setTabCompleter(homeCommand);
+        }
 
-        HomeCommand homeCommand =
-                new HomeCommand(this, homeManager, homeGUI);
-
-        HomeAdminCommand adminCommand =
-                new HomeAdminCommand(this, homeManager);
-
-        getCommand("home").setExecutor(homeCommand);
-        getCommand("home").setTabCompleter(homeCommand);
-
-        getCommand("sethome").setExecutor(homeCommand);
-        getCommand("sethome").setTabCompleter(homeCommand);
-
-        getCommand("delhome").setExecutor(homeCommand);
-        getCommand("delhome").setTabCompleter(homeCommand);
-
-        getCommand("homeadmin").setExecutor(adminCommand);
-        getCommand("homeadmin").setTabCompleter(adminCommand);
-
-        getServer().getPluginManager()
-                .registerEvents(homeGUI, this);
+        // Register GUI listener
+        getServer().getPluginManager().registerEvents(
+                new HomeGUI(this, homeManager),
+                this
+        );
 
         getLogger().info("EHome has been enabled!");
+        getLogger().info("Made by Elyther");
     }
 
     @Override
     public void onDisable() {
 
-        if (database != null) {
-            database.close();
+        if (homeStorage != null) {
+            homeStorage.close();
         }
 
         getLogger().info("EHome has been disabled!");
     }
 
-    public static EHome getInstance() {
-        return instance;
-    }
-
-    public HomeDatabase getDatabase() {
-        return database;
+    public HomeStorage getHomeStorage() {
+        return homeStorage;
     }
 
     public HomeManager getHomeManager() {
         return homeManager;
     }
 
-    public HomeGUI getHomeGUI() {
-        return homeGUI;
+    /**
+     * Translates Minecraft color codes.
+     *
+     * Supports:
+     * &a
+     * &c
+     * &l
+     * etc.
+     *
+     * Also supports hex colors:
+     * &#00FFAA
+     */
+    public String color(String text) {
+
+        if (text == null) {
+            return "";
+        }
+
+        // Hex colors: &#RRGGBB
+        text = text.replaceAll(
+                "&#([A-Fa-f0-9]{6})",
+                "§x§$1".replaceAll(
+                        "§([A-Fa-f0-9])",
+                        "§$1§"
+                )
+        );
+
+        return ChatColor.translateAlternateColorCodes('&', text);
     }
 }
