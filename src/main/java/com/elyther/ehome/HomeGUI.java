@@ -22,13 +22,19 @@ public class HomeGUI implements Listener {
     private final NamespacedKey slotKey;
     private final NamespacedKey actionKey;
 
-    private static final int[] BED_SLOTS = {
-        11, 12, 13, 14, 15
-};
+    // =====================================================
+    // GUI SLOTS
+    // =====================================================
 
-private static final int[] DYE_SLOTS = {
-        20, 21, 22, 23, 24
-};
+    // 5 ev - tam ortada
+    private static final int[] BED_SLOTS = {
+            11, 12, 13, 14, 15
+    };
+
+    // Silmə düymələri - yataqların altında
+    private static final int[] DYE_SLOTS = {
+            20, 21, 22, 23, 24
+    };
 
     public HomeGUI(
             EHome plugin,
@@ -69,7 +75,7 @@ private static final int[] DYE_SLOTS = {
                 );
 
         // =================================================
-        // GLASS
+        // GLASS BACKGROUND
         // =================================================
 
         ItemStack glass =
@@ -79,6 +85,7 @@ private static final int[] DYE_SLOTS = {
                 );
 
         for (int i = 0; i < 36; i++) {
+
             inventory.setItem(
                     i,
                     glass
@@ -109,9 +116,9 @@ private static final int[] DYE_SLOTS = {
                             slot
                     );
 
-            // =============================================
+            // =================================================
             // BED
-            // =============================================
+            // =================================================
 
             Material bedMaterial;
 
@@ -120,6 +127,7 @@ private static final int[] DYE_SLOTS = {
 
             if (!allowed) {
 
+                // İcazə yoxdur
                 bedMaterial =
                         Material.RED_BED;
 
@@ -139,6 +147,7 @@ private static final int[] DYE_SLOTS = {
 
             } else if (hasHome) {
 
+                // Ev mövcuddur
                 bedMaterial =
                         Material.BLUE_BED;
 
@@ -158,6 +167,7 @@ private static final int[] DYE_SLOTS = {
 
             } else {
 
+                // Ev yoxdur
                 bedMaterial =
                         Material.GRAY_BED;
 
@@ -196,9 +206,9 @@ private static final int[] DYE_SLOTS = {
                     bed
             );
 
-            // =============================================
-            // DYE
-            // =============================================
+            // =================================================
+            // DYE / DELETE
+            // =================================================
 
             Material dyeMaterial;
 
@@ -282,19 +292,9 @@ private static final int[] DYE_SLOTS = {
             );
         }
 
-        // =================================================
-        // COMPASS
-        // =================================================
-
-        inventory.setItem(
-                4,
-                createItem(
-                        Material.COMPASS,
-                        plugin.getLanguageManager()
-                                .get("home.title"),
-                        "&7Select a home."
-                )
-        );
+        // =====================================================
+        // OPEN GUI
+        // =====================================================
 
         player.openInventory(
                 inventory
@@ -312,6 +312,7 @@ private static final int[] DYE_SLOTS = {
 
         if (!(event.getWhoClicked()
                 instanceof Player player)) {
+
             return;
         }
 
@@ -319,12 +320,15 @@ private static final int[] DYE_SLOTS = {
                 plugin.getLanguageManager()
                         .get("home.title");
 
+        // Yalnız bizim GUI
         if (!event.getView()
                 .getTitle()
                 .equals(title)) {
+
             return;
         }
 
+        // Item götürməyə icazə vermə
         event.setCancelled(true);
 
         ItemStack item =
@@ -333,6 +337,7 @@ private static final int[] DYE_SLOTS = {
         if (item == null ||
                 item.getType() ==
                         Material.AIR) {
+
             return;
         }
 
@@ -359,111 +364,103 @@ private static final int[] DYE_SLOTS = {
 
         if (slot == null ||
                 action == null) {
+
             return;
         }
 
-        // =================================================
-        // TELEPORT
-        // =================================================
+        // =====================================================
+        // BED CLICK
+        // =====================================================
 
         if (action.equals("teleport")) {
 
-    // =================================================
-    // PERMISSION CHECK
-    // =================================================
-
-    if (!homeManager.canUseSlot(
-            player,
-            slot
-    )) {
-
-        send(
-                player,
-                "home.no-permission"
-        );
-
-        return;
-    }
-
-    // =================================================
-    // HOME EXISTS → TELEPORT
-    // =================================================
-
-    if (homeManager.hasHome(
-            player.getUniqueId(),
-            slot
-    )) {
-
-        player.closeInventory();
-
-        homeManager.teleportToHome(
-                player,
-                slot
-        );
-
-        return;
-    }
-
-    // =================================================
-    // HOME DOES NOT EXIST → SET HOME
-    // =================================================
-
-    boolean success =
-            homeManager.setHome(
-                    player,
-                    slot
-            );
-
-    if (success) {
-
-        send(
-                player,
-                "home.set"
-        );
-
-        // GUI-ni yenilə
-        open(player);
-
-    } else {
-
-        send(
-                player,
-                "home.failed"
-        );
-    }
-
-    return;
-}
-
-            player.closeInventory();
-
-            homeManager.teleportToHome(
-                    player,
-                    slot
-            );
-
-            return;
-        }
-
-        // =================================================
-        // DELETE
-        // =================================================
-
-        if (action.equals("delete")) {
+            // -------------------------------------------------
+            // Permission
+            // -------------------------------------------------
 
             if (!homeManager.canUseSlot(
                     player,
                     slot
             )) {
+
+                send(
+                        player,
+                        "home.no-permission"
+                );
+
                 return;
             }
+
+            // -------------------------------------------------
+            // HOME VARSA → TELEPORT
+            // -------------------------------------------------
+
+            if (homeManager.hasHome(
+                    player.getUniqueId(),
+                    slot
+            )) {
+
+                player.closeInventory();
+
+                homeManager.teleportToHome(
+                        player,
+                        slot
+                );
+
+                return;
+            }
+
+            // -------------------------------------------------
+            // HOME YOXDURSA → SETHOME
+            // -------------------------------------------------
+
+            player.closeInventory();
+
+            player.performCommand(
+                    "sethome " + slot
+            );
+
+            return;
+        }
+
+        // =====================================================
+        // DELETE CLICK
+        // =====================================================
+
+        if (action.equals("delete")) {
+
+            // -------------------------------------------------
+            // Permission
+            // -------------------------------------------------
+
+            if (!homeManager.canUseSlot(
+                    player,
+                    slot
+            )) {
+
+                send(
+                        player,
+                        "home.no-permission"
+                );
+
+                return;
+            }
+
+            // -------------------------------------------------
+            // Home yoxdur
+            // -------------------------------------------------
 
             if (!homeManager.hasHome(
                     player.getUniqueId(),
                     slot
             )) {
+
                 return;
             }
+
+            // -------------------------------------------------
+            // Delete
+            // -------------------------------------------------
 
             homeManager.deleteHome(
                     player.getUniqueId(),
@@ -475,6 +472,7 @@ private static final int[] DYE_SLOTS = {
                     "home.deleted"
             );
 
+            // GUI-ni yenilə
             open(player);
         }
     }
@@ -499,9 +497,17 @@ private static final int[] DYE_SLOTS = {
             return item;
         }
 
+        // =================================================
+        // NAME
+        // =================================================
+
         meta.setDisplayName(
                 plugin.color(name)
         );
+
+        // =================================================
+        // LORE
+        // =================================================
 
         if (lore != null &&
                 lore.length > 0) {
@@ -535,6 +541,7 @@ private static final int[] DYE_SLOTS = {
             return;
         }
 
+        // Home slot
         meta.getPersistentDataContainer()
                 .set(
                         slotKey,
@@ -542,6 +549,7 @@ private static final int[] DYE_SLOTS = {
                         slot
                 );
 
+        // Action
         meta.getPersistentDataContainer()
                 .set(
                         actionKey,
