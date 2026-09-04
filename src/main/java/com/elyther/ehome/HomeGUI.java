@@ -368,31 +368,72 @@ private static final int[] DYE_SLOTS = {
 
         if (action.equals("teleport")) {
 
-            if (!homeManager.canUseSlot(
+    // =================================================
+    // PERMISSION CHECK
+    // =================================================
+
+    if (!homeManager.canUseSlot(
+            player,
+            slot
+    )) {
+
+        send(
+                player,
+                "home.no-permission"
+        );
+
+        return;
+    }
+
+    // =================================================
+    // HOME EXISTS → TELEPORT
+    // =================================================
+
+    if (homeManager.hasHome(
+            player.getUniqueId(),
+            slot
+    )) {
+
+        player.closeInventory();
+
+        homeManager.teleportToHome(
+                player,
+                slot
+        );
+
+        return;
+    }
+
+    // =================================================
+    // HOME DOES NOT EXIST → SET HOME
+    // =================================================
+
+    boolean success =
+            homeManager.setHome(
                     player,
                     slot
-            )) {
+            );
 
-                send(
-                        player,
-                        "home.no-permission"
-                );
+    if (success) {
 
-                return;
-            }
+        send(
+                player,
+                "home.set"
+        );
 
-            if (!homeManager.hasHome(
-                    player.getUniqueId(),
-                    slot
-            )) {
+        // GUI-ni yenilə
+        open(player);
 
-                send(
-                        player,
-                        "home.not-set"
-                );
+    } else {
 
-                return;
-            }
+        send(
+                player,
+                "home.failed"
+        );
+    }
+
+    return;
+}
 
             player.closeInventory();
 
