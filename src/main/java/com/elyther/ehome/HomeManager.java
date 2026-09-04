@@ -1,21 +1,18 @@
 package com.elyther.ehome;
 
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -24,91 +21,84 @@ public class HomeManager implements Listener {
     private final EHome plugin;
     private final HomeStorage storage;
 
-    // Player UUID -> Home Slot -> Home
-    private final Map<UUID, Map<Integer, Home>> homes = new HashMap<>();
+    private final Map<UUID, Map<Integer, Home>> homes =
+            new HashMap<>();
 
-    // Players currently waiting for teleport
-    private final Map<UUID, BukkitRunnable> pendingTeleports = new HashMap<>();
+    private final Map<UUID, BukkitRunnable> pendingTeleports =
+            new HashMap<>();
 
-    // Location where teleport countdown started
-    private final Map<UUID, Location> teleportStartLocations = new HashMap<>();
+    private final Map<UUID, Location> teleportStartLocations =
+            new HashMap<>();
 
-    public HomeManager(EHome plugin, HomeStorage storage) {
+    public HomeManager(
+            EHome plugin,
+            HomeStorage storage
+    ) {
         this.plugin = plugin;
         this.storage = storage;
-
-        loadHomes();
     }
 
-    /**
-     * Load every home from SQLite when the plugin starts.
-     */
-    private void loadHomes() {
+    // =========================================================
+    // LOAD PLAYER HOMES
+    // =========================================================
 
-        // Homes are loaded when a player is needed.
-        // This keeps the cache clean.
-    }
+    public void loadHomes(UUID uuid) {
 
-    /**
-     * Loads a player's homes into memory.
-     */
-    public void loadPlayerHomes(UUID uuid) {
+        Map<Integer, Home> playerHomes =
+                new HashMap<>();
 
-        if (homes.containsKey(uuid)) {
-            return;
+        for (Home home : storage.getHomes(uuid)) {
+            playerHomes.put(
+                    home.slot(),
+                    home
+            );
         }
 
-        Map<Integer, Home> playerHomes = new HashMap<>();
+        homes.put(
+                uuid,
+                playerHomes
+        );
+    }
 
-        List<Home> savedHomes = storage.getHomes(uuid);
+    // =========================================================
+    // GET PLAYER HOMES
+    // =========================================================
 
-        for (Home home : savedHomes) {
-            playerHomes.put(home.slot(), home);
+    private Map<Integer, Home> getPlayerHomes(UUID uuid) {
+
+        if (!homes.containsKey(uuid)) {
+            loadHomes(uuid);
         }
 
-        homes.put(uuid, playerHomes);
+        return homes.get(uuid);
     }
 
-    /**
-     * Gets a player's home.
-     */
-    public Home getHome(UUID uuid, int slot) {
+    // =========================================================
+    // SET HOME
+    // =========================================================
 
-        loadPlayerHomes(uuid);
+    public boolean setHome(
+            Player player,
+            int slot
+    ) {
 
-        Map<Integer, Home> playerHomes = homes.get(uuid);
-
-        if (playerHomes == null) {
-            return null;
+        if (slot < 1 || slot > 5) {
+            return false;
         }
 
-        return playerHomes.get(slot);
-    }
+        if (!canUseSlot(player, slot)) {
+            return false;
+        }
 
-    /**
-     * Checks whether a player has a home in a slot.
-     */
-    public boolean hasHome(UUID uuid, int slot) {
-        return getHome(uuid, slot) != null;
-    }
-
-    /**
-     * Set or replace a home.
-     */
-    public void setHome(Player player, int slot) {
-
-        UUID uuid = player.getUniqueId();
-
-        loadPlayerHomes(uuid);
-
-        Location location = player.getLocation();
+        Location location =
+                player.getLocation();
 
         if (location.getWorld() == null) {
-            return;
+            return false;
         }
 
         Home home = new Home(
-                uuid,
+                player.getUniqueId(),
                 slot,
                 location.getWorld().getName(),
                 location.getX(),
@@ -118,89 +108,171 @@ public class HomeManager implements Listener {
                 location.getPitch()
         );
 
-        homes.computeIfAbsent(uuid, key -> new HashMap<>())
+        getPlayerHomes(player.getUniqueId())
                 .put(slot, home);
 
         storage.saveHome(home);
+
+        return true;
     }
 
-    /**
-     * Delete a home.
-     */
-    public void deleteHome(UUID uuid, int slot) {
+    // =========================================================
+    // DELETE HOME
+    // =========================================================
 
-        loadPlayerHomes(uuid);
+    public boolean deleteHome(
+            UUID uuid,
+            int slot
+    ) {
 
-        Map<Integer, Home> playerHomes = homes.get(uuid);
-
-        if (playerHomes != null) {
-            playerHomes.remove(slot);
+        if (slot < 1 || slot > 5) {
+            return false;
         }
 
-        storage.deleteHome(uuid, slot);
+        Map<Integer, Home> playerHomes =
+                getPlayerHomes(uuid);
+
+        if (!playerHomes.containsKey(slot)) {
+            return false;
+        }
+
+        playerHomes.remove(slot);
+
+        storage.deleteHome(
+                uuid,
+                slot
+        );
+
+        return true;
     }
 
-    /**
-     * Returns how many homes the player currently has.
-     */
+    // =========================================================
+    // GET HOME
+    // =========================================================
+
+    public Home getHome(
+            UUID uuid,
+            int slot
+    ) {
+
+        return getPlayerHomes(uuid)
+                .get(slot);
+    }
+
+    // =========================================================
+    // HAS HOME
+    // =========================================================
+
+    public boolean hasHome(
+            UUID uuid,
+            int slot
+    ) {
+
+        return getPlayerHomes(uuid)
+                .containsKey(slot);
+    }
+
+    // =========================================================
+    // USED HOMES
+    // =========================================================
+
     public int getUsedHomes(UUID uuid) {
 
-        loadPlayerHomes(uuid);
-
-        Map<Integer, Home> playerHomes = homes.get(uuid);
-
-        if (playerHomes == null) {
-            return 0;
-        }
-
-        return playerHomes.size();
+        return getPlayerHomes(uuid)
+                .size();
     }
 
-    /**
-     * Returns the maximum number of homes a player can use.
-     *
-     * Normal players:
-     * homes.default
-     *
-     * VIP:
-     * homes.vip.amount
-     *
-     * Maximum possible slots: 5
-     */
+    // =========================================================
+    // MAX HOMES
+    //
+    // Normal = 2
+    // VIP    = 3
+    // VIP+   = 5
+    // =========================================================
+
     public int getMaxHomes(Player player) {
 
-        int normalLimit = plugin.getConfig()
-                .getInt("homes.default", 2);
-
-        int maxHomes = Math.min(normalLimit, 5);
-
-        boolean vipEnabled = plugin.getConfig()
-                .getBoolean("homes.vip.enabled", true);
-
-        String vipPermission = plugin.getConfig()
-                .getString(
-                        "homes.vip.permission",
-                        "ehome.vip"
+        int maxHomes = plugin.getConfig()
+                .getInt(
+                        "homes.default",
+                        2
                 );
 
-        int vipAmount = plugin.getConfig()
-                .getInt("homes.vip.amount", 5);
+        // -----------------------------------------------------
+        // VIP
+        // -----------------------------------------------------
 
-        if (vipEnabled
-                && vipPermission != null
-                && !vipPermission.isEmpty()
-                && player.hasPermission(vipPermission)) {
+        boolean vipEnabled =
+                plugin.getConfig().getBoolean(
+                        "homes.vip.enabled",
+                        true
+                );
 
-            maxHomes = Math.min(vipAmount, 5);
+        if (vipEnabled &&
+                player.hasPermission(
+                        plugin.getConfig().getString(
+                                "homes.vip.permission",
+                                "ehome.vip"
+                        )
+                )) {
+
+            int vipAmount =
+                    plugin.getConfig().getInt(
+                            "homes.vip.amount",
+                            3
+                    );
+
+            maxHomes = Math.max(
+                    maxHomes,
+                    vipAmount
+            );
         }
 
-        return Math.max(maxHomes, 0);
+        // -----------------------------------------------------
+        // VIP+
+        // -----------------------------------------------------
+
+        boolean vipPlusEnabled =
+                plugin.getConfig().getBoolean(
+                        "homes.vipplus.enabled",
+                        true
+                );
+
+        if (vipPlusEnabled &&
+                player.hasPermission(
+                        plugin.getConfig().getString(
+                                "homes.vipplus.permission",
+                                "ehome.vipplus"
+                        )
+                )) {
+
+            int vipPlusAmount =
+                    plugin.getConfig().getInt(
+                            "homes.vipplus.amount",
+                            5
+                    );
+
+            maxHomes = Math.max(
+                    maxHomes,
+                    vipPlusAmount
+            );
+        }
+
+        // Maximum is always 5
+        return Math.min(
+                maxHomes,
+                5
+        );
     }
 
-    /**
-     * Checks if the player is allowed to use this home slot.
-     */
-    public boolean canUseSlot(Player player, int slot) {
+    // =========================================================
+    // CAN USE SLOT
+    // =========================================================
+
+    public boolean canUseSlot(
+            Player player,
+            int slot
+    ) {
 
         if (slot < 1 || slot > 5) {
             return false;
@@ -209,66 +281,124 @@ public class HomeManager implements Listener {
         return slot <= getMaxHomes(player);
     }
 
-    /**
-     * Checks whether this player currently has
-     * a teleport countdown running.
-     */
-    public boolean isTeleporting(Player player) {
-        return pendingTeleports.containsKey(player.getUniqueId());
-    }
+    // =========================================================
+    // TELEPORT TO OWN HOME
+    // =========================================================
 
-    /**
-     * Teleports the player to a home after
-     * the configured countdown.
-     *
-     * Moving cancels the teleport.
-     */
-    public void teleportToHome(Player player, int slot) {
+    public void teleportToHome(
+            Player player,
+            int slot
+    ) {
 
-        UUID uuid = player.getUniqueId();
-
-        /*
-         * Prevent multiple teleport countdowns
-         * for the same player.
-         */
-        cancelTeleport(player, false);
-
-        Home home = getHome(uuid, slot);
+        Home home =
+                getHome(
+                        player.getUniqueId(),
+                        slot
+                );
 
         if (home == null) {
-            sendMessage(player, "messages.home-not-set");
+            sendMessage(
+                    player,
+                    "messages.home-not-set"
+            );
             return;
         }
 
-        World world = Bukkit.getWorld(home.world());
+        teleportToLocation(
+                player,
+                home
+        );
+    }
+
+    // =========================================================
+    // TELEPORT TO ANOTHER PLAYER'S HOME
+    // ADMIN
+    // =========================================================
+
+    public void teleportToPlayerHome(
+            Player admin,
+            UUID targetUUID,
+            int slot
+    ) {
+
+        if (!admin.hasPermission("ehome.admin")) {
+            sendMessage(
+                    admin,
+                    "messages.no-permission"
+            );
+            return;
+        }
+
+        Home home =
+                getHome(
+                        targetUUID,
+                        slot
+                );
+
+        if (home == null) {
+            sendMessage(
+                    admin,
+                    "messages.target-home-not-set"
+            );
+            return;
+        }
+
+        teleportToLocation(
+                admin,
+                home
+        );
+    }
+
+    // =========================================================
+    // TELEPORT TO LOCATION
+    // =========================================================
+
+    public void teleportToLocation(
+            Player player,
+            Home home
+    ) {
+
+        if (home == null) {
+            sendMessage(
+                    player,
+                    "messages.home-not-set"
+            );
+            return;
+        }
+
+        World world =
+                Bukkit.getWorld(
+                        home.world()
+                );
 
         if (world == null) {
-            sendMessage(player, "messages.world-not-found");
+            sendMessage(
+                    player,
+                    "messages.world-not-found"
+            );
             return;
         }
 
-        Location target = new Location(
-                world,
-                home.x(),
-                home.y(),
-                home.z(),
-                home.yaw(),
-                home.pitch()
-        );
+        Location target =
+                new Location(
+                        world,
+                        home.x(),
+                        home.y(),
+                        home.z(),
+                        home.yaw(),
+                        home.pitch()
+                );
 
-        /*
-         * Save the location where the countdown started.
-         */
-        Location startLocation =
-                player.getLocation().clone();
+        // Cancel old teleport if there is one
+        cancelTeleport(player);
 
         teleportStartLocations.put(
-                uuid,
-                startLocation
+                player.getUniqueId(),
+                player.getLocation().clone()
         );
 
-        int countdown = plugin.getConfig()
-                .getInt(
+        int countdown =
+                plugin.getConfig().getInt(
                         "teleport.countdown",
                         3
                 );
@@ -277,124 +407,97 @@ public class HomeManager implements Listener {
             countdown = 1;
         }
 
-        final int finalCountdown = countdown;
+        final int finalCountdown =
+                countdown;
 
-        BukkitRunnable task = new BukkitRunnable() {
+        BukkitRunnable task =
+                new BukkitRunnable() {
 
-            int seconds = finalCountdown;
+                    int seconds =
+                            finalCountdown;
 
-            @Override
-            public void run() {
+                    @Override
+                    public void run() {
 
-                /*
-                 * Player left the server.
-                 */
-                if (!player.isOnline()) {
+                        if (!player.isOnline()) {
+                            cancelTeleport(player);
+                            cancel();
+                            return;
+                        }
 
-                    pendingTeleports.remove(uuid);
-                    teleportStartLocations.remove(uuid);
+                        // -------------------------------------------------
+                        // COUNTDOWN
+                        // -------------------------------------------------
 
-                    cancel();
-                    return;
-                }
+                        if (seconds > 0) {
 
-                /*
-                 * Check movement every second.
-                 *
-                 * PlayerMoveEvent also checks movement instantly,
-                 * but this is an additional safety check.
-                 */
-                if (hasPlayerMoved(player, startLocation)) {
+                            String message =
+                                    plugin.getConfig()
+                                            .getString(
+                                                    "teleport.countdown-message",
+                                                    "&bTeleporting in &f%seconds%&b..."
+                                            );
 
-                    cancelTeleport(player, true);
-
-                    cancel();
-                    return;
-                }
-
-                /*
-                 * Countdown finished.
-                 */
-                if (seconds <= 0) {
-
-                    pendingTeleports.remove(uuid);
-                    teleportStartLocations.remove(uuid);
-
-                    player.teleportAsync(target)
-                            .thenAccept(success -> {
-
-                                if (success) {
-
-                                    String message =
-                                            plugin.getConfig()
-                                                    .getString(
-                                                            "messages.teleported",
-                                                            "&aTeleported!"
-                                                    );
-
-                                    sendActionBar(
-                                            player,
-                                            message
+                            message =
+                                    message.replace(
+                                            "%seconds%",
+                                            String.valueOf(seconds)
                                     );
 
-                                    playSound(
-                                            player,
-                                            "teleport.teleport-sound",
-                                            "ENTITY_ENDERMAN_TELEPORT"
-                                    );
+                            sendActionBar(
+                                    player,
+                                    message
+                            );
 
-                                } else {
+                            playCountdownSound(
+                                    player
+                            );
 
-                                    sendMessage(
-                                            player,
-                                            "messages.teleport-failed"
-                                    );
-                                }
-                            });
+                            seconds--;
+                            return;
+                        }
 
-                    cancel();
-                    return;
-                }
+                        // -------------------------------------------------
+                        // TELEPORT
+                        // -------------------------------------------------
 
-                /*
-                 * Countdown message.
-                 */
-                String message =
-                        plugin.getConfig()
-                                .getString(
-                                        "teleport.countdown-message",
-                                        "&bTeleporting in &f%seconds%&b..."
-                                );
+                        teleportStartLocations.remove(
+                                player.getUniqueId()
+                        );
 
-                message = message.replace(
-                        "%seconds%",
-                        String.valueOf(seconds)
-                );
+                        pendingTeleports.remove(
+                                player.getUniqueId()
+                        );
 
-                sendActionBar(
-                        player,
-                        message
-                );
+                        player.teleportAsync(
+                                target
+                        );
 
-                playSound(
-                        player,
-                        "teleport.countdown-sound",
-                        "BLOCK_NOTE_BLOCK_PLING"
-                );
+                        String message =
+                                plugin.getConfig()
+                                        .getString(
+                                                "messages.teleported",
+                                                "&aTeleported!"
+                                        );
 
-                seconds--;
-            }
+                        sendActionBar(
+                                player,
+                                message
+                        );
 
-        };
+                        playTeleportSound(
+                                player
+                        );
+
+                        cancel();
+                    }
+                };
 
         pendingTeleports.put(
-                uuid,
+                player.getUniqueId(),
                 task
         );
 
-        /*
-         * 20 ticks = 1 second.
-         */
         task.runTaskTimer(
                 plugin,
                 0L,
@@ -402,81 +505,35 @@ public class HomeManager implements Listener {
         );
     }
 
-    /**
-     * Detects if the player changed position.
-     *
-     * Looking around does NOT cancel teleport.
-     */
-    private boolean hasPlayerMoved(
-            Player player,
-            Location start
+    // =========================================================
+    // PLAYER MOVE
+    //
+    // X/Y/Z dəyişərsə teleport ləğv olunur.
+    // Yalnız başı çevirmək teleportu ləğv etmir.
+    // =========================================================
+
+    @EventHandler
+    public void onPlayerMove(
+            PlayerMoveEvent event
     ) {
 
-        Location current =
-                player.getLocation();
+        Player player =
+                event.getPlayer();
 
-        if (current.getWorld() == null
-                || start.getWorld() == null) {
-
-            return true;
-        }
-
-        if (!current.getWorld()
-                .getUID()
-                .equals(start.getWorld().getUID())) {
-
-            return true;
-        }
-
-        double xDifference =
-                current.getX() - start.getX();
-
-        double yDifference =
-                current.getY() - start.getY();
-
-        double zDifference =
-                current.getZ() - start.getZ();
-
-        double distanceSquared =
-                (xDifference * xDifference)
-                        + (yDifference * yDifference)
-                        + (zDifference * zDifference);
-
-        /*
-         * 0.01 = approximately 0.1 block movement.
-         */
-        return distanceSquared > 0.01;
-    }
-
-    /**
-     * PlayerMoveEvent.
-     *
-     * Teleport is cancelled immediately when
-     * the player actually moves.
-     */
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onPlayerMove(PlayerMoveEvent event) {
-
-        Player player = event.getPlayer();
-
-        UUID uuid = player.getUniqueId();
-
-        if (!pendingTeleports.containsKey(uuid)) {
+        if (!isTeleporting(player)) {
             return;
         }
 
-        Location from = event.getFrom();
-        Location to = event.getTo();
+        Location from =
+                event.getFrom();
+
+        Location to =
+                event.getTo();
 
         if (to == null) {
             return;
         }
 
-        /*
-         * Only position movement cancels.
-         *
-         * Looking around is allowed.
-         */
         boolean moved =
                 from.getX() != to.getX()
                         || from.getY() != to.getY()
@@ -486,142 +543,184 @@ public class HomeManager implements Listener {
             return;
         }
 
-        cancelTeleport(player, true);
-    }
-
-    /**
-     * Cancel teleport when player leaves the server.
-     */
-    @EventHandler
-    public void onPlayerQuit(PlayerQuitEvent event) {
-
         cancelTeleport(
-                event.getPlayer(),
-                false
+                player
+        );
+
+        sendMessage(
+                player,
+                "messages.teleport-cancelled"
         );
     }
 
-    /**
-     * Cancels a player's pending teleport.
-     */
-    public void cancelTeleport(
-            Player player,
-            boolean sendCancelMessage
+    // =========================================================
+    // PLAYER QUIT
+    // =========================================================
+
+    @EventHandler
+    public void onPlayerQuit(
+            PlayerQuitEvent event
     ) {
 
-        UUID uuid = player.getUniqueId();
+        Player player =
+                event.getPlayer();
+
+        cancelTeleport(
+                player
+        );
+
+        homes.remove(
+                player.getUniqueId()
+        );
+    }
+
+    // =========================================================
+    // CHECK TELEPORTING
+    // =========================================================
+
+    public boolean isTeleporting(
+            Player player
+    ) {
+
+        return pendingTeleports.containsKey(
+                player.getUniqueId()
+        );
+    }
+
+    // =========================================================
+    // CANCEL TELEPORT
+    // =========================================================
+
+    public void cancelTeleport(
+            Player player
+    ) {
+
+        UUID uuid =
+                player.getUniqueId();
 
         BukkitRunnable task =
-                pendingTeleports.remove(uuid);
+                pendingTeleports.remove(
+                        uuid
+                );
 
         if (task != null) {
             task.cancel();
         }
 
-        teleportStartLocations.remove(uuid);
-
-        if (sendCancelMessage) {
-
-            String message =
-                    plugin.getConfig()
-                            .getString(
-                                    "messages.teleport-cancelled",
-                                    "&cTeleport cancelled because you moved!"
-                            );
-
-            sendActionBar(
-                    player,
-                    message
-            );
-
-            playSound(
-                    player,
-                    "teleport.cancel-sound",
-                    "ENTITY_VILLAGER_NO"
-            );
-        }
+        teleportStartLocations.remove(
+                uuid
+        );
     }
 
-    /**
-     * Sends an ActionBar message.
-     *
-     * ActionBar appears above the XP bar.
-     */
-    public void sendActionBar(
+    // =========================================================
+    // ACTION BAR
+    // =========================================================
+
+    private void sendActionBar(
             Player player,
             String message
     ) {
 
-        String colored =
-                plugin.color(message);
+        if (message == null) {
+            return;
+        }
 
-        Component component =
-                LegacyComponentSerializer
-                        .legacySection()
-                        .deserialize(colored);
-
-        player.sendActionBar(component);
+        player.sendActionBar(
+                Component.text(
+                        plugin.color(message)
+                )
+        );
     }
 
-    /**
-     * Sends a normal chat message.
-     */
-    public void sendMessage(
+    // =========================================================
+    // COUNTDOWN SOUND
+    // =========================================================
+
+    private void playCountdownSound(
+            Player player
+    ) {
+
+        boolean enabled =
+                plugin.getConfig()
+                        .getBoolean(
+                                "teleport.countdown-sound",
+                                true
+                        );
+
+        if (!enabled) {
+            return;
+        }
+
+        try {
+
+            player.playSound(
+                    player.getLocation(),
+                    Sound.BLOCK_NOTE_BLOCK_HAT,
+                    1.0f,
+                    1.0f
+            );
+
+        } catch (Exception ignored) {
+        }
+    }
+
+    // =========================================================
+    // TELEPORT SOUND
+    // =========================================================
+
+    private void playTeleportSound(
+            Player player
+    ) {
+
+        boolean enabled =
+                plugin.getConfig()
+                        .getBoolean(
+                                "teleport.teleport-sound",
+                                true
+                        );
+
+        if (!enabled) {
+            return;
+        }
+
+        try {
+
+            player.playSound(
+                    player.getLocation(),
+                    Sound.ENTITY_ENDERMAN_TELEPORT,
+                    1.0f,
+                    1.0f
+
+            );
+
+        } catch (Exception ignored) {
+        }
+    }
+
+    // =========================================================
+    // SEND CONFIG MESSAGE
+    // =========================================================
+
+    private void sendMessage(
             Player player,
             String path
     ) {
 
         String message =
-                plugin.getConfig()
-                        .getString(path);
-
-        if (message == null) {
-            message = path;
-        }
+                plugin.getConfig().getString(
+                        path,
+                        path
+                );
 
         player.sendMessage(
                 plugin.color(message)
         );
     }
 
-    /**
-     * Plays a sound from config.
-     */
-    private void playSound(
-            Player player,
-            String configPath,
-            String defaultSound
-    ) {
+    // =========================================================
+    // HOME RECORD
+    // =========================================================
 
-        String soundName =
-                plugin.getConfig()
-                        .getString(
-                                configPath,
-                                defaultSound
-                        );
-
-        try {
-
-            Sound sound =
-                    Sound.valueOf(
-                            soundName.toUpperCase()
-                    );
-
-            player.playSound(
-                    player.getLocation(),
-                    sound,
-                    1.0f,
-                    1.0f
-            );
-
-        } catch (IllegalArgumentException ignored) {
-            // Invalid sound name in config.
-        }
-    }
-
-    /**
-     * Home data.
-     */
     public record Home(
             UUID uuid,
             int slot,
