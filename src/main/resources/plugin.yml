@@ -1,0 +1,49 @@
+name: EHome
+version: 1.0.0
+main: com.elyther.ehome.EHome
+api-version: '1.21'
+author: Elyther
+description: Advanced home management plugin for Paper 1.21.11
+
+commands:
+
+  home:
+    description: Open the home menu or teleport to a home
+    usage: /home [1-5]
+    permission: ehome.home
+
+  sethome:
+    description: Set a home
+    usage: /sethome <1-5>
+    permission: ehome.sethome
+
+  delhome:
+    description: Delete a home
+    usage: /delhome <1-5>
+    permission: ehome.delhome
+
+permissions:
+
+  ehome.home:
+    description: Allows the player to use /home
+    default: true
+
+  ehome.sethome:
+    description: Allows the player to use /sethome
+    default: true
+
+  ehome.delhome:
+    description: Allows the player to use /delhome
+    default: true
+
+  ehome.vip:
+    description: Gives the player the VIP home limit
+    default: false
+
+  ehome.vipplus:
+    description: Gives the player the VIP+ home limit
+    default: false
+
+  ehome.admin:
+    description: Allows admin home management and teleporting to other players' homes
+    default: op
