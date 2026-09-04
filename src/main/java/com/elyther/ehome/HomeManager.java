@@ -39,7 +39,7 @@ public class HomeManager implements Listener {
     }
 
     // =========================================================
-    // LOAD PLAYER HOMES
+    // LOAD HOMES
     // =========================================================
 
     public void loadHomes(UUID uuid) {
@@ -108,8 +108,12 @@ public class HomeManager implements Listener {
                 location.getPitch()
         );
 
-        getPlayerHomes(player.getUniqueId())
-                .put(slot, home);
+        getPlayerHomes(
+                player.getUniqueId()
+        ).put(
+                slot,
+                home
+        );
 
         storage.saveHome(home);
 
@@ -192,8 +196,8 @@ public class HomeManager implements Listener {
 
     public int getMaxHomes(Player player) {
 
-        int maxHomes = plugin.getConfig()
-                .getInt(
+        int maxHomes =
+                plugin.getConfig().getInt(
                         "homes.default",
                         2
                 );
@@ -208,13 +212,14 @@ public class HomeManager implements Listener {
                         true
                 );
 
+        String vipPermission =
+                plugin.getConfig().getString(
+                        "homes.vip.permission",
+                        "ehome.vip"
+                );
+
         if (vipEnabled &&
-                player.hasPermission(
-                        plugin.getConfig().getString(
-                                "homes.vip.permission",
-                                "ehome.vip"
-                        )
-                )) {
+                player.hasPermission(vipPermission)) {
 
             int vipAmount =
                     plugin.getConfig().getInt(
@@ -222,10 +227,11 @@ public class HomeManager implements Listener {
                             3
                     );
 
-            maxHomes = Math.max(
-                    maxHomes,
-                    vipAmount
-            );
+            maxHomes =
+                    Math.max(
+                            maxHomes,
+                            vipAmount
+                    );
         }
 
         // -----------------------------------------------------
@@ -238,13 +244,14 @@ public class HomeManager implements Listener {
                         true
                 );
 
+        String vipPlusPermission =
+                plugin.getConfig().getString(
+                        "homes.vipplus.permission",
+                        "ehome.vipplus"
+                );
+
         if (vipPlusEnabled &&
-                player.hasPermission(
-                        plugin.getConfig().getString(
-                                "homes.vipplus.permission",
-                                "ehome.vipplus"
-                        )
-                )) {
+                player.hasPermission(vipPlusPermission)) {
 
             int vipPlusAmount =
                     plugin.getConfig().getInt(
@@ -252,13 +259,13 @@ public class HomeManager implements Listener {
                             5
                     );
 
-            maxHomes = Math.max(
-                    maxHomes,
-                    vipPlusAmount
-            );
+            maxHomes =
+                    Math.max(
+                            maxHomes,
+                            vipPlusAmount
+                    );
         }
 
-        // Maximum is always 5
         return Math.min(
                 maxHomes,
                 5
@@ -297,10 +304,12 @@ public class HomeManager implements Listener {
                 );
 
         if (home == null) {
+
             sendMessage(
                     player,
                     "messages.home-not-set"
             );
+
             return;
         }
 
@@ -311,7 +320,7 @@ public class HomeManager implements Listener {
     }
 
     // =========================================================
-    // TELEPORT TO ANOTHER PLAYER'S HOME
+    // TELEPORT TO ANOTHER PLAYER HOME
     // ADMIN
     // =========================================================
 
@@ -322,10 +331,12 @@ public class HomeManager implements Listener {
     ) {
 
         if (!admin.hasPermission("ehome.admin")) {
+
             sendMessage(
                     admin,
                     "messages.no-permission"
             );
+
             return;
         }
 
@@ -336,10 +347,12 @@ public class HomeManager implements Listener {
                 );
 
         if (home == null) {
+
             sendMessage(
                     admin,
                     "messages.target-home-not-set"
             );
+
             return;
         }
 
@@ -359,10 +372,12 @@ public class HomeManager implements Listener {
     ) {
 
         if (home == null) {
+
             sendMessage(
                     player,
                     "messages.home-not-set"
             );
+
             return;
         }
 
@@ -372,10 +387,12 @@ public class HomeManager implements Listener {
                 );
 
         if (world == null) {
+
             sendMessage(
                     player,
                     "messages.world-not-found"
             );
+
             return;
         }
 
@@ -389,7 +406,7 @@ public class HomeManager implements Listener {
                         home.pitch()
                 );
 
-        // Cancel old teleport if there is one
+        // Cancel previous teleport
         cancelTeleport(player);
 
         teleportStartLocations.put(
@@ -420,14 +437,16 @@ public class HomeManager implements Listener {
                     public void run() {
 
                         if (!player.isOnline()) {
+
                             cancelTeleport(player);
                             cancel();
+
                             return;
                         }
 
-                        // -------------------------------------------------
+                        // =========================================
                         // COUNTDOWN
-                        // -------------------------------------------------
+                        // =========================================
 
                         if (seconds > 0) {
 
@@ -449,17 +468,19 @@ public class HomeManager implements Listener {
                                     message
                             );
 
-                            playCountdownSound(
-                                    player
+                            playSoundFromConfig(
+                                    player,
+                                    "teleport.countdown-sound"
                             );
 
                             seconds--;
+
                             return;
                         }
 
-                        // -------------------------------------------------
+                        // =========================================
                         // TELEPORT
-                        // -------------------------------------------------
+                        // =========================================
 
                         teleportStartLocations.remove(
                                 player.getUniqueId()
@@ -471,23 +492,28 @@ public class HomeManager implements Listener {
 
                         player.teleportAsync(
                                 target
-                        );
+                        ).thenAccept(success -> {
 
-                        String message =
-                                plugin.getConfig()
-                                        .getString(
-                                                "messages.teleported",
-                                                "&aTeleported!"
-                                        );
+                            if (success) {
 
-                        sendActionBar(
-                                player,
-                                message
-                        );
+                                sendMessage(
+                                        player,
+                                        "messages.teleported"
+                                );
 
-                        playTeleportSound(
-                                player
-                        );
+                                playSoundFromConfig(
+                                        player,
+                                        "teleport.teleport-sound"
+                                );
+
+                            } else {
+
+                                sendMessage(
+                                        player,
+                                        "messages.teleport-failed"
+                                );
+                            }
+                        });
 
                         cancel();
                     }
@@ -507,9 +533,6 @@ public class HomeManager implements Listener {
 
     // =========================================================
     // PLAYER MOVE
-    //
-    // X/Y/Z dəyişərsə teleport ləğv olunur.
-    // Yalnız başı çevirmək teleportu ləğv etmir.
     // =========================================================
 
     @EventHandler
@@ -534,23 +557,74 @@ public class HomeManager implements Listener {
             return;
         }
 
-        boolean moved =
+        boolean cancelOnMove =
+                plugin.getConfig().getBoolean(
+                        "teleport.cancel-on-move",
+                        true
+                );
+
+        boolean cancelOnRotate =
+                plugin.getConfig().getBoolean(
+                        "teleport.cancel-on-rotate",
+                        false
+                );
+
+        // =====================================================
+        // CHECK POSITION
+        // =====================================================
+
+        boolean positionChanged =
                 from.getX() != to.getX()
                         || from.getY() != to.getY()
                         || from.getZ() != to.getZ();
 
-        if (!moved) {
+        // =====================================================
+        // CHECK ROTATION
+        // =====================================================
+
+        boolean rotationChanged =
+                from.getYaw() != to.getYaw()
+                        || from.getPitch() != to.getPitch();
+
+        // =====================================================
+        // CANCEL ON MOVE
+        // =====================================================
+
+        if (cancelOnMove && positionChanged) {
+
+            cancelTeleport(player);
+
+            sendMessage(
+                    player,
+                    "messages.teleport-cancelled"
+            );
+
+            playSoundFromConfig(
+                    player,
+                    "teleport.cancel-sound"
+            );
+
             return;
         }
 
-        cancelTeleport(
-                player
-        );
+        // =====================================================
+        // CANCEL ON ROTATE
+        // =====================================================
 
-        sendMessage(
-                player,
-                "messages.teleport-cancelled"
-        );
+        if (cancelOnRotate && rotationChanged) {
+
+            cancelTeleport(player);
+
+            sendMessage(
+                    player,
+                    "messages.teleport-cancelled"
+            );
+
+            playSoundFromConfig(
+                    player,
+                    "teleport.cancel-sound"
+            );
+        }
     }
 
     // =========================================================
@@ -565,9 +639,7 @@ public class HomeManager implements Listener {
         Player player =
                 event.getPlayer();
 
-        cancelTeleport(
-                player
-        );
+        cancelTeleport(player);
 
         homes.remove(
                 player.getUniqueId()
@@ -575,7 +647,7 @@ public class HomeManager implements Listener {
     }
 
     // =========================================================
-    // CHECK TELEPORTING
+    // IS TELEPORTING
     // =========================================================
 
     public boolean isTeleporting(
@@ -599,9 +671,7 @@ public class HomeManager implements Listener {
                 player.getUniqueId();
 
         BukkitRunnable task =
-                pendingTeleports.remove(
-                        uuid
-                );
+                pendingTeleports.remove(uuid);
 
         if (task != null) {
             task.cancel();
@@ -633,72 +703,49 @@ public class HomeManager implements Listener {
     }
 
     // =========================================================
-    // COUNTDOWN SOUND
+    // PLAY SOUND FROM CONFIG
     // =========================================================
 
-    private void playCountdownSound(
-            Player player
+    private void playSoundFromConfig(
+            Player player,
+            String path
     ) {
 
-        boolean enabled =
-                plugin.getConfig()
-                        .getBoolean(
-                                "teleport.countdown-sound",
-                                true
-                        );
+        String soundName =
+                plugin.getConfig().getString(
+                        path
+                );
 
-        if (!enabled) {
+        if (soundName == null ||
+                soundName.isBlank()) {
             return;
         }
 
         try {
 
+            Sound sound =
+                    Sound.valueOf(
+                            soundName.toUpperCase()
+                    );
+
             player.playSound(
                     player.getLocation(),
-                    Sound.BLOCK_NOTE_BLOCK_HAT,
+                    sound,
                     1.0f,
                     1.0f
             );
 
-        } catch (Exception ignored) {
-        }
-    }
+        } catch (IllegalArgumentException e) {
 
-    // =========================================================
-    // TELEPORT SOUND
-    // =========================================================
-
-    private void playTeleportSound(
-            Player player
-    ) {
-
-        boolean enabled =
-                plugin.getConfig()
-                        .getBoolean(
-                                "teleport.teleport-sound",
-                                true
-                        );
-
-        if (!enabled) {
-            return;
-        }
-
-        try {
-
-            player.playSound(
-                    player.getLocation(),
-                    Sound.ENTITY_ENDERMAN_TELEPORT,
-                    1.0f,
-                    1.0f
-
+            plugin.getLogger().warning(
+                    "Invalid sound in config: "
+                            + soundName
             );
-
-        } catch (Exception ignored) {
         }
     }
 
     // =========================================================
-    // SEND CONFIG MESSAGE
+    // SEND MESSAGE
     // =========================================================
 
     private void sendMessage(
