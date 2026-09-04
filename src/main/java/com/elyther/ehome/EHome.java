@@ -7,40 +7,44 @@ public final class EHome extends JavaPlugin {
 
     private HomeStorage homeStorage;
     private HomeManager homeManager;
+    private LanguageManager languageManager;
 
     @Override
     public void onEnable() {
 
-        // Create config.yml
         saveDefaultConfig();
-
-        // Create lang.yml if it does not exist
         saveResource("lang.yml", false);
 
-        // Initialize SQLite
-        homeStorage = new HomeStorage(this);
+        // Language
+        languageManager =
+                new LanguageManager(this);
+
+        // SQLite
+        homeStorage =
+                new HomeStorage(this);
+
         homeStorage.connect();
         homeStorage.createTable();
 
-        // Initialize home manager
-        homeManager = new HomeManager(this, homeStorage);
+        // Home Manager
+        homeManager =
+                new HomeManager(
+                        this,
+                        homeStorage
+                );
 
-        /*
-         * Register HomeManager as a listener.
-         *
-         * HomeManager handles:
-         * - Teleport countdown
-         * - Player movement cancellation
-         * - Player quit cancellation
-         */
+        // Movement / teleport listener
         getServer().getPluginManager().registerEvents(
                 homeManager,
                 this
         );
 
-        // Register commands
+        // Commands
         HomeCommand homeCommand =
-                new HomeCommand(this, homeManager);
+                new HomeCommand(
+                        this,
+                        homeManager
+                );
 
         if (getCommand("home") != null) {
             getCommand("home").setExecutor(homeCommand);
@@ -57,33 +61,31 @@ public final class EHome extends JavaPlugin {
             getCommand("delhome").setTabCompleter(homeCommand);
         }
 
-        if (getCommand("homeadmin") != null) {
-            getCommand("homeadmin").setExecutor(homeCommand);
-            getCommand("homeadmin").setTabCompleter(homeCommand);
-        }
-
-        // Register GUI listener
+        // GUI
         getServer().getPluginManager().registerEvents(
-                new HomeGUI(this, homeManager),
+                homeCommand.getHomeGUI(),
                 this
         );
 
-        getLogger().info("EHome has been enabled!");
-        getLogger().info("Made by Elyther");
+        getLogger().info(
+                "EHome has been enabled!"
+        );
+
+        getLogger().info(
+                "Made by Elyther"
+        );
     }
 
     @Override
     public void onDisable() {
 
-        /*
-         * Home data is stored in SQLite,
-         * so homes will NOT disappear after restart.
-         */
         if (homeStorage != null) {
             homeStorage.close();
         }
 
-        getLogger().info("EHome has been disabled!");
+        getLogger().info(
+                "EHome has been disabled!"
+        );
     }
 
     public HomeStorage getHomeStorage() {
@@ -94,32 +96,15 @@ public final class EHome extends JavaPlugin {
         return homeManager;
     }
 
-    /**
-     * Translates Minecraft color codes.
-     *
-     * Supports:
-     * &a
-     * &c
-     * &l
-     * etc.
-     *
-     * Also supports hex colors:
-     * &#00FFAA
-     */
+    public LanguageManager getLanguageManager() {
+        return languageManager;
+    }
+
     public String color(String text) {
 
         if (text == null) {
             return "";
         }
-
-        // Hex colors: &#RRGGBB
-        text = text.replaceAll(
-                "&#([A-Fa-f0-9]{6})",
-                "§x§$1".replaceAll(
-                        "§([A-Fa-f0-9])",
-                        "§$1§"
-                )
-        );
 
         return ChatColor.translateAlternateColorCodes(
                 '&',
