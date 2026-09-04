@@ -23,12 +23,12 @@ public class HomeGUI implements Listener {
     private final NamespacedKey actionKey;
 
     private static final int[] BED_SLOTS = {
-            13, 14, 15, 16, 17
-    };
+        11, 12, 13, 14, 15
+};
 
-    private static final int[] DYE_SLOTS = {
-            22, 23, 24, 25, 26
-    };
+private static final int[] DYE_SLOTS = {
+        20, 21, 22, 23, 24
+};
 
     public HomeGUI(
             EHome plugin,
