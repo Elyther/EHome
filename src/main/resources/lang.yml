@@ -1,14 +1,13 @@
 language: en
 
 en:
-
   home:
     title: "&8Your Homes"
     set: "&aHome successfully set!"
     updated: "&aHome successfully updated!"
     deleted: "&cHome deleted!"
     not-set: "&cThis home is not set!"
-    no-permission: "&cYou don't have permission to use this home!"
+    no-permission: "&cYou don't have permission!"
     invalid-slot: "&cHome slot must be between 1 and 5!"
 
   teleport:
@@ -28,17 +27,14 @@ en:
     home-set: "&9Home %slot% &8- &bSet"
     home-empty: "&7Home %slot% &8- &fEmpty"
     home-locked: "&cHome %slot% &8- &cLocked"
-
     teleport: "&7Click to teleport."
     set-command: "&7Use &f/sethome %slot%"
     no-permission: "&cYou don't have permission."
-
     delete: "&bDelete Home %slot%"
     delete-lore: "&cClick to delete this home."
-    empty: "&7Home %slot% is empty."
+    empty: "&7Nothing to delete."
 
 tr:
-
   home:
     title: "&8Evləriniz"
     set: "&aEv uğurla yaradıldı!"
@@ -65,11 +61,9 @@ tr:
     home-set: "&9Ev %slot% &8- &bQurulub"
     home-empty: "&7Ev %slot% &8- &fBoş"
     home-locked: "&cEv %slot% &8- &cBağlı"
-
     teleport: "&7Teleport olmaq üçün kliklə."
     set-command: "&7İstifadə et: &f/sethome %slot%"
     no-permission: "&cBu evə icazən yoxdur."
-
     delete: "&bEv %slot%-i sil"
     delete-lore: "&cBu evi silmək üçün kliklə."
-    empty: "&7Ev %slot% boşdur."
+    empty: "&7Silinəcək ev yoxdur."
