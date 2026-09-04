@@ -11,16 +11,24 @@ import org.bukkit.entity.Player;
 import java.util.ArrayList;
 import java.util.List;
 
-public class HomeCommand implements CommandExecutor, TabCompleter {
+public class HomeCommand
+        implements CommandExecutor, TabCompleter {
 
     private final EHome plugin;
     private final HomeManager homeManager;
     private final HomeGUI homeGUI;
 
-    public HomeCommand(EHome plugin, HomeManager homeManager) {
+    public HomeCommand(
+            EHome plugin,
+            HomeManager homeManager
+    ) {
         this.plugin = plugin;
         this.homeManager = homeManager;
-        this.homeGUI = new HomeGUI(plugin, homeManager);
+        this.homeGUI =
+                new HomeGUI(
+                        plugin,
+                        homeManager
+                );
     }
 
     public HomeGUI getHomeGUI() {
@@ -35,98 +43,141 @@ public class HomeCommand implements CommandExecutor, TabCompleter {
             String[] args
     ) {
 
-        String commandName = command.getName().toLowerCase();
+        String name =
+                command.getName().toLowerCase();
 
-        // =========================
-        // /home
-        // =========================
-        if (commandName.equals("home")) {
+        // =====================================================
+        // /HOME
+        // =====================================================
+
+        if (name.equals("home")) {
 
             if (!(sender instanceof Player player)) {
-                sender.sendMessage("Only players can use this command.");
+                sender.sendMessage(
+                        "Only players can use this command."
+                );
                 return true;
             }
 
             // /home
-            // Opens GUI
             if (args.length == 0) {
+
+                if (!player.hasPermission(
+                        "ehome.home"
+                )) {
+
+                    send(
+                            player,
+                            "home.no-permission"
+                    );
+
+                    return true;
+                }
+
                 homeGUI.open(player);
+
                 return true;
             }
 
             // /home 1
             if (args.length == 1) {
 
-                int slot;
+                int slot = parseSlot(
+                        player,
+                        args[0]
+                );
 
-                try {
-                    slot = Integer.parseInt(args[0]);
-                } catch (NumberFormatException e) {
-                    sendMessage(player, "messages.invalid-slot");
+                if (slot == -1) {
                     return true;
                 }
 
-                if (slot < 1 || slot > 5) {
-                    sendMessage(player, "messages.invalid-slot");
+                if (!homeManager.canUseSlot(
+                        player,
+                        slot
+                )) {
+
+                    send(
+                            player,
+                            "home.no-permission"
+                    );
+
                     return true;
                 }
 
-                if (!homeManager.canUseSlot(player, slot)) {
-                    sendMessage(player, "messages.no-permission");
+                if (!homeManager.hasHome(
+                        player.getUniqueId(),
+                        slot
+                )) {
+
+                    send(
+                            player,
+                            "home.not-set"
+                    );
+
                     return true;
                 }
 
-                if (!homeManager.hasHome(player.getUniqueId(), slot)) {
-                    sendMessage(player, "messages.home-not-set");
-                    return true;
-                }
+                homeManager.teleportToHome(
+                        player,
+                        slot
+                );
 
-                homeManager.teleportToHome(player, slot);
                 return true;
             }
 
             // /home <player> <slot>
-            // Admin only
             if (args.length == 2) {
 
-                if (!player.hasPermission("ehome.admin")) {
-                    sendMessage(player, "messages.no-permission");
+                if (!player.hasPermission(
+                        "ehome.admin"
+                )) {
+
+                    send(
+                            player,
+                            "home.no-permission"
+                    );
+
                     return true;
                 }
 
-                String targetName = args[0];
+                int slot = parseSlot(
+                        player,
+                        args[1]
+                );
 
-                int slot;
-
-                try {
-                    slot = Integer.parseInt(args[1]);
-                } catch (NumberFormatException e) {
-                    sendMessage(player, "messages.invalid-slot");
+                if (slot == -1) {
                     return true;
                 }
 
-                if (slot < 1 || slot > 5) {
-                    sendMessage(player, "messages.invalid-slot");
-                    return true;
-                }
+                OfflinePlayer target =
+                        Bukkit.getOfflinePlayer(
+                                args[0]
+                        );
 
-                OfflinePlayer target = Bukkit.getOfflinePlayer(targetName);
+                if (!target.hasPlayedBefore()
+                        && !target.isOnline()) {
 
-                if (target.getUniqueId() == null) {
-                    sendMessage(player, "messages.player-not-found");
+                    send(
+                            player,
+                            "command.player-not-found"
+                    );
+
                     return true;
                 }
 
                 HomeManager.Home home =
-                        homeManager.getHome(target.getUniqueId(), slot);
+                        homeManager.getHome(
+                                target.getUniqueId(),
+                                slot
+                        );
 
                 if (home == null) {
-                    sendMessage(player, "messages.target-home-not-set");
-                    return true;
-                }
 
-                if (Bukkit.getWorld(home.world()) == null) {
-                    sendMessage(player, "messages.world-not-found");
+                    send(
+                            player,
+                            "command.target-home-not-set"
+                    );
+
                     return true;
                 }
 
@@ -139,93 +190,157 @@ public class HomeCommand implements CommandExecutor, TabCompleter {
             }
 
             sendUsage(player);
+
             return true;
         }
 
-        // =========================
-        // /sethome <1-5>
-        // =========================
-        if (commandName.equals("sethome")) {
+        // =====================================================
+        // /SETHOME
+        // =====================================================
+
+        if (name.equals("sethome")) {
 
             if (!(sender instanceof Player player)) {
-                sender.sendMessage("Only players can use this command.");
+                return true;
+            }
+
+            if (!player.hasPermission(
+                    "ehome.sethome"
+            )) {
+
+                send(
+                        player,
+                        "home.no-permission"
+                );
+
                 return true;
             }
 
             if (args.length != 1) {
-                sendMessage(player, "messages.sethome-usage");
+
+                send(
+                        player,
+                        "command.sethome-usage"
+                );
+
                 return true;
             }
 
-            int slot;
+            int slot = parseSlot(
+                    player,
+                    args[0]
+            );
 
-            try {
-                slot = Integer.parseInt(args[0]);
-            } catch (NumberFormatException e) {
-                sendMessage(player, "messages.invalid-slot");
+            if (slot == -1) {
                 return true;
             }
 
-            if (slot < 1 || slot > 5) {
-                sendMessage(player, "messages.invalid-slot");
+            if (!homeManager.canUseSlot(
+                    player,
+                    slot
+            )) {
+
+                send(
+                        player,
+                        "home.no-permission"
+                );
+
                 return true;
             }
 
-            if (!homeManager.canUseSlot(player, slot)) {
-                sendMessage(player, "messages.no-permission");
-                return true;
-            }
+            boolean exists =
+                    homeManager.hasHome(
+                            player.getUniqueId(),
+                            slot
+                    );
 
-            boolean replacing =
-                    homeManager.hasHome(player.getUniqueId(), slot);
+            homeManager.setHome(
+                    player,
+                    slot
+            );
 
-            homeManager.setHome(player, slot);
+            if (exists) {
 
-            if (replacing) {
-                sendMessage(player, "messages.home-updated");
+                send(
+                        player,
+                        "home.updated"
+                );
+
             } else {
-                sendMessage(player, "messages.home-set");
+
+                send(
+                        player,
+                        "home.set"
+                );
             }
 
             return true;
         }
 
-        // =========================
-        // /delhome <1-5>
-        // =========================
-        if (commandName.equals("delhome")) {
+        // =====================================================
+        // /DELHOME
+        // =====================================================
+
+        if (name.equals("delhome")) {
 
             if (!(sender instanceof Player player)) {
-                sender.sendMessage("Only players can use this command.");
+                return true;
+            }
+
+            if (!player.hasPermission(
+                    "ehome.delhome"
+            )) {
+
+                send(
+                        player,
+                        "home.no-permission"
+                );
+
                 return true;
             }
 
             if (args.length != 1) {
-                sendMessage(player, "messages.delhome-usage");
+
+                send(
+                        player,
+                        "command.delhome-usage"
+                );
+
                 return true;
             }
 
-            int slot;
+            int slot = parseSlot(
+                    player,
+                    args[0]
+            );
 
-            try {
-                slot = Integer.parseInt(args[0]);
-            } catch (NumberFormatException e) {
-                sendMessage(player, "messages.invalid-slot");
+            if (slot == -1) {
                 return true;
             }
 
-            if (slot < 1 || slot > 5) {
-                sendMessage(player, "messages.invalid-slot");
+            if (!homeManager.canUseSlot(
+                    player,
+                    slot
+            )) {
+
+                send(
+                        player,
+                        "home.no-permission"
+                );
+
                 return true;
             }
 
-            if (!homeManager.canUseSlot(player, slot)) {
-                sendMessage(player, "messages.no-permission");
-                return true;
-            }
+            if (!homeManager.hasHome(
+                    player.getUniqueId(),
+                    slot
+            )) {
 
-            if (!homeManager.hasHome(player.getUniqueId(), slot)) {
-                sendMessage(player, "messages.home-not-set");
+                send(
+                        player,
+                        "home.not-set"
+                );
+
                 return true;
             }
 
@@ -234,7 +349,10 @@ public class HomeCommand implements CommandExecutor, TabCompleter {
                     slot
             );
 
-            sendMessage(player, "messages.home-deleted");
+            send(
+                    player,
+                    "home.deleted"
+            );
 
             return true;
         }
@@ -242,51 +360,114 @@ public class HomeCommand implements CommandExecutor, TabCompleter {
         return true;
     }
 
-    private void sendUsage(Player player) {
-        player.sendMessage(plugin.color(
-                "&8&m-----------------------------"
-        ));
+    // =====================================================
+    // PARSE SLOT
+    // =====================================================
 
-        player.sendMessage(plugin.color(
-                "&b/home &7- Open home menu"
-        ));
+    private int parseSlot(
+            Player player,
+            String text
+    ) {
 
-        player.sendMessage(plugin.color(
-                "&b/home <1-5> &7- Teleport to a home"
-        ));
+        int slot;
 
-        if (player.hasPermission("ehome.admin")) {
-            player.sendMessage(plugin.color(
-                    "&c/home <player> <1-5> &7- Admin teleport"
-            ));
+        try {
+            slot = Integer.parseInt(text);
+        } catch (NumberFormatException e) {
+
+            send(
+                    player,
+                    "home.invalid-slot"
+            );
+
+            return -1;
         }
 
-        player.sendMessage(plugin.color(
-                "&b/sethome <1-5> &7- Set a home"
-        ));
+        if (slot < 1 || slot > 5) {
 
-        player.sendMessage(plugin.color(
-                "&b/delhome <1-5> &7- Delete a home"
-        ));
+            send(
+                    player,
+                    "home.invalid-slot"
+            );
 
-        player.sendMessage(plugin.color(
-                "&8&m-----------------------------"
-        ));
+            return -1;
+        }
+
+        return slot;
     }
 
-    private void sendMessage(Player player, String path) {
+    // =====================================================
+    // USAGE
+    // =====================================================
 
-        String message = plugin.getConfig().getString(
-                path,
-                path
+    private void sendUsage(Player player) {
+
+        player.sendMessage(
+                plugin.color(
+                        "&8&m----------------------"
+                )
         );
 
-        player.sendMessage(plugin.color(message));
+        player.sendMessage(
+                plugin.color(
+                        "&b/home &7- Open home menu"
+                )
+        );
+
+        player.sendMessage(
+                plugin.color(
+                        "&b/home <1-5> &7- Teleport"
+                )
+        );
+
+        player.sendMessage(
+                plugin.color(
+                        "&b/sethome <1-5> &7- Set home"
+                )
+        );
+
+        player.sendMessage(
+                plugin.color(
+                        "&b/delhome <1-5> &7- Delete home"
+                )
+        );
+
+        if (player.hasPermission(
+                "ehome.admin"
+        )) {
+
+            player.sendMessage(
+                    plugin.color(
+                            "&c/home <player> <1-5>"
+                    )
+            );
+        }
+
+        player.sendMessage(
+                plugin.color(
+                        "&8&m----------------------"
+                )
+        );
     }
 
-    // =========================
-    // TAB COMPLETER
-    // =========================
+    // =====================================================
+    // MESSAGE
+    // =====================================================
+
+    private void send(
+            Player player,
+            String path
+    ) {
+
+        player.sendMessage(
+                plugin.getLanguageManager()
+                        .get(path)
+        );
+    }
+
+    // =====================================================
+    // TAB COMPLETE
+    // =====================================================
 
     @Override
     public List<String> onTabComplete(
@@ -296,48 +477,62 @@ public class HomeCommand implements CommandExecutor, TabCompleter {
             String[] args
     ) {
 
-        List<String> result = new ArrayList<>();
+        List<String> list =
+                new ArrayList<>();
 
-        String commandName = command.getName().toLowerCase();
+        String name =
+                command.getName().toLowerCase();
 
-        if (commandName.equals("home")) {
+        if (name.equals("home")) {
 
             if (args.length == 1) {
 
-                for (int i = 1; i <= 5; i++) {
-                    result.add(String.valueOf(i));
-                }
+                list.add("1");
+                list.add("2");
+                list.add("3");
+                list.add("4");
+                list.add("5");
 
-                if (sender.hasPermission("ehome.admin")) {
-                    for (Player player : Bukkit.getOnlinePlayers()) {
-                        result.add(player.getName());
+                if (sender.hasPermission(
+                        "ehome.admin"
+                )) {
+
+                    for (Player player :
+                            Bukkit.getOnlinePlayers()) {
+
+                        list.add(
+                                player.getName()
+                        );
                     }
                 }
             }
 
             if (args.length == 2 &&
-                    sender.hasPermission("ehome.admin")) {
+                    sender.hasPermission(
+                            "ehome.admin"
+                    )) {
 
-                result.add("1");
-                result.add("2");
-                result.add("3");
-                result.add("4");
-                result.add("5");
+                list.add("1");
+                list.add("2");
+                list.add("3");
+                list.add("4");
+                list.add("5");
             }
         }
 
-        if (commandName.equals("sethome") ||
-                commandName.equals("delhome")) {
+        if (name.equals("sethome")
+                || name.equals("delhome")) {
 
             if (args.length == 1) {
-                result.add("1");
-                result.add("2");
-                result.add("3");
-                result.add("4");
-                result.add("5");
+
+                list.add("1");
+                list.add("2");
+                list.add("3");
+                list.add("4");
+                list.add("5");
             }
         }
 
-        return result;
+        return list;
     }
 }
