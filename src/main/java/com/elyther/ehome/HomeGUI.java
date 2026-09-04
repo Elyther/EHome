@@ -2,6 +2,7 @@ package com.elyther.ehome;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -10,7 +11,6 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.NamespacedKey;
 
 import java.util.Arrays;
 
@@ -30,45 +30,78 @@ public class HomeGUI implements Listener {
             22, 23, 24, 25, 26
     };
 
-    public HomeGUI(EHome plugin, HomeManager homeManager) {
+    public HomeGUI(
+            EHome plugin,
+            HomeManager homeManager
+    ) {
+
         this.plugin = plugin;
         this.homeManager = homeManager;
 
-        this.slotKey = new NamespacedKey(plugin, "home-slot");
-        this.actionKey = new NamespacedKey(plugin, "home-action");
+        slotKey =
+                new NamespacedKey(
+                        plugin,
+                        "home-slot"
+                );
+
+        actionKey =
+                new NamespacedKey(
+                        plugin,
+                        "home-action"
+                );
     }
 
-    // =========================
-    // OPEN GUI
-    // =========================
+    // =====================================================
+    // OPEN
+    // =====================================================
 
     public void open(Player player) {
 
-        Inventory inventory = Bukkit.createInventory(
-                null,
-                36,
-                plugin.color("&8Your Homes")
-        );
+        String title =
+                plugin.getLanguageManager()
+                        .get("home.title");
 
-        // Decorative glass
-        ItemStack glass = createItem(
-                Material.GRAY_STAINED_GLASS_PANE,
-                "&7",
-                null
-        );
+        Inventory inventory =
+                Bukkit.createInventory(
+                        null,
+                        36,
+                        title
+                );
+
+        // =================================================
+        // GLASS
+        // =================================================
+
+        ItemStack glass =
+                createItem(
+                        Material.GRAY_STAINED_GLASS_PANE,
+                        "&7"
+                );
 
         for (int i = 0; i < 36; i++) {
-            inventory.setItem(i, glass);
+            inventory.setItem(
+                    i,
+                    glass
+            );
         }
 
-        // Five home slots
+        // =================================================
+        // HOMES
+        // =================================================
+
         for (int slot = 1; slot <= 5; slot++) {
 
-            int bedSlot = BED_SLOTS[slot - 1];
-            int dyeSlot = DYE_SLOTS[slot - 1];
+            int bedSlot =
+                    BED_SLOTS[slot - 1];
+
+            int dyeSlot =
+                    DYE_SLOTS[slot - 1];
 
             boolean allowed =
-                    homeManager.canUseSlot(player, slot);
+                    homeManager.canUseSlot(
+                            player,
+                            slot
+                    );
 
             boolean hasHome =
                     homeManager.hasHome(
@@ -76,158 +109,275 @@ public class HomeGUI implements Listener {
                             slot
                     );
 
-            // =========================
+            // =============================================
             // BED
-            // =========================
+            // =============================================
 
             Material bedMaterial;
 
-            if (!allowed) {
-                bedMaterial = Material.RED_BED;
-            } else if (hasHome) {
-                bedMaterial = Material.BLUE_BED;
-            } else {
-                bedMaterial = Material.GRAY_BED;
-            }
-
             String bedName;
+            String bedLore;
 
             if (!allowed) {
-                bedName = "&cHome " + slot + " &8- &cLocked";
+
+                bedMaterial =
+                        Material.RED_BED;
+
+                bedName =
+                        plugin.getLanguageManager()
+                                .get(
+                                        "gui.home-locked",
+                                        "%slot%",
+                                        String.valueOf(slot)
+                                );
+
+                bedLore =
+                        plugin.getLanguageManager()
+                                .get(
+                                        "gui.no-permission"
+                                );
+
             } else if (hasHome) {
-                bedName = "&9Home " + slot + " &8- &bSet";
+
+                bedMaterial =
+                        Material.BLUE_BED;
+
+                bedName =
+                        plugin.getLanguageManager()
+                                .get(
+                                        "gui.home-set",
+                                        "%slot%",
+                                        String.valueOf(slot)
+                                );
+
+                bedLore =
+                        plugin.getLanguageManager()
+                                .get(
+                                        "gui.teleport"
+                                );
+
             } else {
-                bedName = "&7Home " + slot + " &8- &fEmpty";
+
+                bedMaterial =
+                        Material.GRAY_BED;
+
+                bedName =
+                        plugin.getLanguageManager()
+                                .get(
+                                        "gui.home-empty",
+                                        "%slot%",
+                                        String.valueOf(slot)
+                                );
+
+                bedLore =
+                        plugin.getLanguageManager()
+                                .get(
+                                        "gui.set-command",
+                                        "%slot%",
+                                        String.valueOf(slot)
+                                );
             }
 
-            ItemStack bed = createItem(
-                    bedMaterial,
-                    bedName,
-                    hasHome
-                            ? "&7Click to teleport."
-                            : allowed
-                            ? "&7Use &f/sethome " + slot
-                            : "&cYou don't have permission."
-            );
+            ItemStack bed =
+                    createItem(
+                            bedMaterial,
+                            bedName,
+                            bedLore
+                    );
 
-            setSlotData(
+            setData(
                     bed,
                     slot,
                     "teleport"
             );
 
-            inventory.setItem(bedSlot, bed);
+            inventory.setItem(
+                    bedSlot,
+                    bed
+            );
 
-            // =========================
+            // =============================================
             // DYE
-            // =========================
+            // =============================================
 
             Material dyeMaterial;
 
-            if (!allowed) {
-                dyeMaterial = Material.RED_DYE;
-            } else if (hasHome) {
-                dyeMaterial = Material.BLUE_DYE;
-            } else {
-                dyeMaterial = Material.GRAY_DYE;
-            }
-
             String dyeName;
+            String dyeLore;
 
-            if (hasHome) {
-                dyeName = "&bDelete Home " + slot;
+            if (!allowed) {
+
+                dyeMaterial =
+                        Material.RED_DYE;
+
+                dyeName =
+                        plugin.getLanguageManager()
+                                .get(
+                                        "gui.home-locked",
+                                        "%slot%",
+                                        String.valueOf(slot)
+                                );
+
+                dyeLore =
+                        plugin.getLanguageManager()
+                                .get(
+                                        "gui.no-permission"
+                                );
+
+            } else if (hasHome) {
+
+                dyeMaterial =
+                        Material.BLUE_DYE;
+
+                dyeName =
+                        plugin.getLanguageManager()
+                                .get(
+                                        "gui.delete",
+                                        "%slot%",
+                                        String.valueOf(slot)
+                                );
+
+                dyeLore =
+                        plugin.getLanguageManager()
+                                .get(
+                                        "gui.delete-lore"
+                                );
+
             } else {
-                dyeName = "&7Home " + slot + " is empty";
+
+                dyeMaterial =
+                        Material.GRAY_DYE;
+
+                dyeName =
+                        plugin.getLanguageManager()
+                                .get(
+                                        "gui.home-empty",
+                                        "%slot%",
+                                        String.valueOf(slot)
+                                );
+
+                dyeLore =
+                        plugin.getLanguageManager()
+                                .get(
+                                        "gui.empty"
+                                );
             }
 
-            ItemStack dye = createItem(
-                    dyeMaterial,
-                    dyeName,
-                    hasHome
-                            ? "&cClick to delete this home."
-                            : "&7Nothing to delete."
-            );
+            ItemStack dye =
+                    createItem(
+                            dyeMaterial,
+                            dyeName,
+                            dyeLore
+                    );
 
-            setSlotData(
+            setData(
                     dye,
                     slot,
                     "delete"
             );
 
-            inventory.setItem(dyeSlot, dye);
+            inventory.setItem(
+                    dyeSlot,
+                    dye
+            );
         }
 
-        // Center decorative items
+        // =================================================
+        // COMPASS
+        // =================================================
+
         inventory.setItem(
                 4,
                 createItem(
                         Material.COMPASS,
-                        "&bYour Homes",
-                        "&7Select a home below."
+                        plugin.getLanguageManager()
+                                .get("home.title"),
+                        "&7Select a home."
                 )
         );
 
-        player.openInventory(inventory);
+        player.openInventory(
+                inventory
+        );
     }
 
-    // =========================
-    // INVENTORY CLICK
-    // =========================
+    // =====================================================
+    // CLICK
+    // =====================================================
 
     @EventHandler
-    public void onInventoryClick(InventoryClickEvent event) {
+    public void onClick(
+            InventoryClickEvent event
+    ) {
 
-        if (!(event.getWhoClicked() instanceof Player player)) {
+        if (!(event.getWhoClicked()
+                instanceof Player player)) {
             return;
         }
 
-        if (!event.getView().getTitle()
-                .equals(plugin.color("&8Your Homes"))) {
+        String title =
+                plugin.getLanguageManager()
+                        .get("home.title");
+
+        if (!event.getView()
+                .getTitle()
+                .equals(title)) {
             return;
         }
 
         event.setCancelled(true);
 
-        ItemStack item = event.getCurrentItem();
+        ItemStack item =
+                event.getCurrentItem();
 
         if (item == null ||
-                item.getType() == Material.AIR) {
+                item.getType() ==
+                        Material.AIR) {
             return;
         }
 
-        ItemMeta meta = item.getItemMeta();
+        ItemMeta meta =
+                item.getItemMeta();
 
         if (meta == null) {
             return;
         }
 
-        Integer slot = meta.getPersistentDataContainer()
-                .get(
-                        slotKey,
-                        PersistentDataType.INTEGER
-                );
+        Integer slot =
+                meta.getPersistentDataContainer()
+                        .get(
+                                slotKey,
+                                PersistentDataType.INTEGER
+                        );
 
-        String action = meta.getPersistentDataContainer()
-                .get(
-                        actionKey,
-                        PersistentDataType.STRING
-                );
+        String action =
+                meta.getPersistentDataContainer()
+                        .get(
+                                actionKey,
+                                PersistentDataType.STRING
+                        );
 
-        if (slot == null || action == null) {
+        if (slot == null ||
+                action == null) {
             return;
         }
 
-        // =========================
+        // =================================================
         // TELEPORT
-        // =========================
+        // =================================================
 
         if (action.equals("teleport")) {
 
-            if (!homeManager.canUseSlot(player, slot)) {
-                sendMessage(
+            if (!homeManager.canUseSlot(
+                    player,
+                    slot
+            )) {
+
+                send(
                         player,
-                        "messages.no-permission"
+                        "home.no-permission"
                 );
+
                 return;
             }
 
@@ -236,9 +386,9 @@ public class HomeGUI implements Listener {
                     slot
             )) {
 
-                sendMessage(
+                send(
                         player,
-                        "messages.home-not-set"
+                        "home.not-set"
                 );
 
                 return;
@@ -254,17 +404,16 @@ public class HomeGUI implements Listener {
             return;
         }
 
-        // =========================
+        // =================================================
         // DELETE
-        // =========================
+        // =================================================
 
         if (action.equals("delete")) {
 
-            if (!homeManager.canUseSlot(player, slot)) {
-                sendMessage(
-                        player,
-                        "messages.no-permission"
-                );
+            if (!homeManager.canUseSlot(
+                    player,
+                    slot
+            )) {
                 return;
             }
 
@@ -280,19 +429,18 @@ public class HomeGUI implements Listener {
                     slot
             );
 
-            sendMessage(
+            send(
                     player,
-                    "messages.home-deleted"
+                    "home.deleted"
             );
 
-            // Refresh GUI
             open(player);
         }
     }
 
-    // =========================
+    // =====================================================
     // CREATE ITEM
-    // =========================
+    // =====================================================
 
     private ItemStack createItem(
             Material material,
@@ -300,9 +448,11 @@ public class HomeGUI implements Listener {
             String... lore
     ) {
 
-        ItemStack item = new ItemStack(material);
+        ItemStack item =
+                new ItemStack(material);
 
-        ItemMeta meta = item.getItemMeta();
+        ItemMeta meta =
+                item.getItemMeta();
 
         if (meta == null) {
             return item;
@@ -312,15 +462,13 @@ public class HomeGUI implements Listener {
                 plugin.color(name)
         );
 
-        if (lore != null && lore.length > 0) {
-
-            String[] coloredLore =
-                    Arrays.stream(lore)
-                            .map(plugin::color)
-                            .toArray(String[]::new);
+        if (lore != null &&
+                lore.length > 0) {
 
             meta.setLore(
-                    Arrays.asList(coloredLore)
+                    Arrays.stream(lore)
+                            .map(plugin::color)
+                            .toList()
             );
         }
 
@@ -329,49 +477,52 @@ public class HomeGUI implements Listener {
         return item;
     }
 
-    // =========================
-    // STORE SLOT/ACTION
-    // =========================
+    // =====================================================
+    // DATA
+    // =====================================================
 
-    private void setSlotData(
+    private void setData(
             ItemStack item,
             int slot,
             String action
     ) {
 
-        ItemMeta meta = item.getItemMeta();
+        ItemMeta meta =
+                item.getItemMeta();
 
         if (meta == null) {
             return;
         }
 
-        meta.getPersistentDataContainer().set(
-                slotKey,
-                PersistentDataType.INTEGER,
-                slot
-        );
+        meta.getPersistentDataContainer()
+                .set(
+                        slotKey,
+                        PersistentDataType.INTEGER,
+                        slot
+                );
 
-        meta.getPersistentDataContainer().set(
-                actionKey,
-                PersistentDataType.STRING,
-                action
-        );
+        meta.getPersistentDataContainer()
+                .set(
+                        actionKey,
+                        PersistentDataType.STRING,
+                        action
+                );
 
         item.setItemMeta(meta);
     }
 
-    private void sendMessage(
+    // =====================================================
+    // MESSAGE
+    // =====================================================
+
+    private void send(
             Player player,
             String path
     ) {
 
-        String message = plugin.getConfig().getString(
-                path,
-                path
-        );
-
         player.sendMessage(
-                plugin.color(message)
+                plugin.getLanguageManager()
+                        .get(path)
         );
     }
 }
