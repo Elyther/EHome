@@ -1,0 +1,75 @@
+language: en
+
+en:
+
+  home:
+    title: "&8Your Homes"
+    set: "&aHome successfully set!"
+    updated: "&aHome successfully updated!"
+    deleted: "&cHome deleted!"
+    not-set: "&cThis home is not set!"
+    no-permission: "&cYou don't have permission to use this home!"
+    invalid-slot: "&cHome slot must be between 1 and 5!"
+
+  teleport:
+    countdown: "&bTeleporting in &f%seconds%&b..."
+    teleported: "&aYou have been teleported!"
+    cancelled: "&cTeleport cancelled because you moved!"
+    failed: "&cTeleport failed!"
+    world-not-found: "&cThe world of this home no longer exists!"
+
+  command:
+    sethome-usage: "&cUsage: /sethome <1-5>"
+    delhome-usage: "&cUsage: /delhome <1-5>"
+    player-not-found: "&cPlayer not found!"
+    target-home-not-set: "&cThat player's home is not set!"
+
+  gui:
+    home-set: "&9Home %slot% &8- &bSet"
+    home-empty: "&7Home %slot% &8- &fEmpty"
+    home-locked: "&cHome %slot% &8- &cLocked"
+
+    teleport: "&7Click to teleport."
+    set-command: "&7Use &f/sethome %slot%"
+    no-permission: "&cYou don't have permission."
+
+    delete: "&bDelete Home %slot%"
+    delete-lore: "&cClick to delete this home."
+    empty: "&7Home %slot% is empty."
+
+tr:
+
+  home:
+    title: "&8Evləriniz"
+    set: "&aEv uğurla yaradıldı!"
+    updated: "&aEv uğurla yeniləndi!"
+    deleted: "&cEv silindi!"
+    not-set: "&cBu ev qurulmayıb!"
+    no-permission: "&cBu evdən istifadə etməyə icazən yoxdur!"
+    invalid-slot: "&cEv nömrəsi 1-5 arasında olmalıdır!"
+
+  teleport:
+    countdown: "&bTeleport &f%seconds% &bsaniyəyə..."
+    teleported: "&aTeleport olundun!"
+    cancelled: "&cTeleport hərəkət etdiyin üçün ləğv edildi!"
+    failed: "&cTeleport uğursuz oldu!"
+    world-not-found: "&cBu evin dünyası artıq mövcud deyil!"
+
+  command:
+    sethome-usage: "&cİstifadə: /sethome <1-5>"
+    delhome-usage: "&cİstifadə: /delhome <1-5>"
+    player-not-found: "&cOyunçu tapılmadı!"
+    target-home-not-set: "&cHəmin oyunçunun bu evi qurulmayıb!"
+
+  gui:
+    home-set: "&9Ev %slot% &8- &bQurulub"
+    home-empty: "&7Ev %slot% &8- &fBoş"
+    home-locked: "&cEv %slot% &8- &cBağlı"
+
+    teleport: "&7Teleport olmaq üçün kliklə."
+    set-command: "&7İstifadə et: &f/sethome %slot%"
+    no-permission: "&cBu evə icazən yoxdur."
+
+    delete: "&bEv %slot%-i sil"
+    delete-lore: "&cBu evi silmək üçün kliklə."
+    empty: "&7Ev %slot% boşdur."
