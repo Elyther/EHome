@@ -1,28 +1,87 @@
+# =========================================================
+# EHOME CONFIG
+# =========================================================
+
+homes:
+
+  # Normal players
+  default: 2
+
+  # VIP
+  vip:
+    enabled: true
+    permission: "ehome.vip"
+    amount: 3
+
+  # VIP+
+  vipplus:
+    enabled: true
+    permission: "ehome.vipplus"
+    amount: 5
+
+
+# =========================================================
+# TELEPORT
+# =========================================================
+
 teleport:
+
+  # Teleport countdown in seconds
   countdown: 3
 
+  # If true, moving X/Y/Z cancels teleport
   cancel-on-move: true
 
-  # false = yalnız yerini dəyişəndə ləğv olunur
-  # true = başını çevirmək də ləğv edir
+  # Currently rotation does NOT cancel teleport.
+  # Looking around is allowed.
   cancel-on-rotate: false
 
+  # Countdown ActionBar
   countdown-message: "&bTeleporting in &f%seconds%&b..."
 
+  # Sounds
   countdown-sound: "BLOCK_NOTE_BLOCK_PLING"
 
   cancel-sound: "ENTITY_VILLAGER_NO"
 
   teleport-sound: "ENTITY_ENDERMAN_TELEPORT"
 
+  # Enable / disable sounds
+  countdown-sound-enabled: true
+  cancel-sound-enabled: true
+  teleport-sound-enabled: true
+
+
+# =========================================================
+# MESSAGES
+# =========================================================
 
 messages:
-  teleported: "&aYou have been teleported!"
+
+  home-set: "&aHome successfully set!"
+
+  home-updated: "&aHome successfully updated!"
+
+  home-deleted: "&cHome deleted!"
+
+  home-not-set: "&cThis home is not set!"
+
+  no-permission: "&cYou don't have permission!"
+
+  invalid-slot: "&cHome slot must be between 1 and 5!"
+
+  sethome-usage: "&cUsage: /sethome <1-5>"
+
+  delhome-usage: "&cUsage: /delhome <1-5>"
 
   teleport-cancelled: "&cTeleport cancelled because you moved!"
+
+  teleported: "&aYou have been teleported!"
 
   teleport-failed: "&cTeleport failed!"
 
   world-not-found: "&cThe world of this home no longer exists!"
 
-  home-not-set: "&cThis home is not set!"
+  player-not-found: "&cPlayer not found!"
+
+  target-home-not-set: "&cThat player's home is not set!"
