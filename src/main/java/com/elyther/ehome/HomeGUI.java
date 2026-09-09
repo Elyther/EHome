@@ -11,7 +11,9 @@ import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
+import org.bukkit.plugin.Plugin;
 
+import java.lang.reflect.Method;
 import java.util.Arrays;
 
 public class HomeGUI implements Listener {
@@ -26,15 +28,22 @@ public class HomeGUI implements Listener {
     // GUI SLOTS
     // =====================================================
 
-    // 5 ev - tam ortada
+    // Team Home - normal homes-dan kənarda
+    private static final int TEAM_HOME_SLOT = 10;
+
+    // 5 normal home
     private static final int[] BED_SLOTS = {
             11, 12, 13, 14, 15
     };
 
-    // Silmə düymələri - yataqların altında
+    // Silmə düymələri
     private static final int[] DYE_SLOTS = {
-            20, 21, 22, 23, 24
+            19, 20, 21, 22, 23
     };
+
+    // =====================================================
+    // CONSTRUCTOR
+    // =====================================================
 
     public HomeGUI(
             EHome plugin,
@@ -93,7 +102,60 @@ public class HomeGUI implements Listener {
         }
 
         // =================================================
-        // HOMES
+        // TEAM HOME
+        // =================================================
+
+        boolean hasTeamHome =
+                hasTeamHome(player);
+
+        Material bannerMaterial =
+                hasTeamHome
+                        ? Material.BLUE_BANNER
+                        : Material.WHITE_BANNER;
+
+        String bannerName =
+                plugin.getLanguageManager()
+                        .get("team-home.name");
+
+        String bannerLore;
+
+        if (hasTeamHome) {
+
+            bannerLore =
+                    plugin.getLanguageManager()
+                            .get(
+                                    "team-home.teleport"
+                            );
+
+        } else {
+
+            bannerLore =
+                    plugin.getLanguageManager()
+                            .get(
+                                    "team-home.create"
+                            );
+        }
+
+        ItemStack teamHome =
+                createItem(
+                        bannerMaterial,
+                        bannerName,
+                        bannerLore
+                );
+
+        setData(
+                teamHome,
+                0,
+                "team-home"
+        );
+
+        inventory.setItem(
+                TEAM_HOME_SLOT,
+                teamHome
+        );
+
+        // =================================================
+        // NORMAL HOMES
         // =================================================
 
         for (int slot = 1; slot <= 5; slot++) {
@@ -345,6 +407,7 @@ public class HomeGUI implements Listener {
                 item.getItemMeta();
 
         if (meta == null) {
+
             return;
         }
 
@@ -364,6 +427,34 @@ public class HomeGUI implements Listener {
 
         if (slot == null ||
                 action == null) {
+
+            return;
+        }
+
+        // =====================================================
+        // TEAM HOME CLICK
+        // =====================================================
+
+        if (action.equals("team-home")) {
+
+            player.closeInventory();
+
+            // Team home varsa
+            if (hasTeamHome(player)) {
+
+                player.performCommand(
+                        "team home"
+                );
+
+            }
+
+            // Team home yoxdursa
+            else {
+
+                player.performCommand(
+                        "team sethome"
+                );
+            }
 
             return;
         }
@@ -478,6 +569,110 @@ public class HomeGUI implements Listener {
     }
 
     // =====================================================
+    // TEAM HOME CHECK
+    // =====================================================
+
+    /**
+     * ETeam pluginindən player-in team home vəziyyətini yoxlayır.
+     *
+     * EHome ETeam-in Java class-larına birbaşa dependency
+     * etmədiyi üçün reflection istifadə olunur.
+     *
+     * Məntiq:
+     *
+     * ETeam
+     *   ↓
+     * getTeamManager()
+     *   ↓
+     * getTeam(player UUID)
+     *   ↓
+     * team.hasHome()
+     */
+    private boolean hasTeamHome(
+            Player player
+    ) {
+
+        try {
+
+            Plugin eteam =
+                    Bukkit.getPluginManager()
+                            .getPlugin("ETeam");
+
+            if (eteam == null ||
+                    !eteam.isEnabled()) {
+
+                return false;
+            }
+
+            // =================================================
+            // getTeamManager()
+            // =================================================
+
+            Method getTeamManager =
+                    eteam.getClass()
+                            .getMethod(
+                                    "getTeamManager"
+                            );
+
+            Object teamManager =
+                    getTeamManager.invoke(
+                            eteam
+                    );
+
+            if (teamManager == null) {
+
+                return false;
+            }
+
+            // =================================================
+            // getTeam(UUID)
+            // =================================================
+
+            Method getTeam =
+                    teamManager.getClass()
+                            .getMethod(
+                                    "getTeam",
+                                    java.util.UUID.class
+                            );
+
+            Object team =
+                    getTeam.invoke(
+                            teamManager,
+                            player.getUniqueId()
+                    );
+
+            if (team == null) {
+
+                return false;
+            }
+
+            // =================================================
+            // hasHome()
+            // =================================================
+
+            Method hasHome =
+                    team.getClass()
+                            .getMethod(
+                                    "hasHome"
+                            );
+
+            Object result =
+                    hasHome.invoke(
+                            team
+                    );
+
+            if (result instanceof Boolean) {
+
+                return (Boolean) result;
+            }
+
+        } catch (Exception ignored) {
+        }
+
+        return false;
+    }
+
+    // =====================================================
     // CREATE ITEM
     // =====================================================
 
@@ -494,6 +689,7 @@ public class HomeGUI implements Listener {
                 item.getItemMeta();
 
         if (meta == null) {
+
             return item;
         }
 
@@ -538,6 +734,7 @@ public class HomeGUI implements Listener {
                 item.getItemMeta();
 
         if (meta == null) {
+
             return;
         }
 
