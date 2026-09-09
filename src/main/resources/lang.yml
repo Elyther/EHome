@@ -10,7 +10,7 @@ en:
     no-permission: "&cYou don't have permission!"
     invalid-slot: "&cHome slot must be between 1 and 5!"
 
-   team-home:
+  team-home:
     name: "&bTeam Home"
     teleport: "&7Click to teleport to your team home."
     create: "&7Click to set your team home."
