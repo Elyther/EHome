@@ -10,6 +10,11 @@ en:
     no-permission: "&cYou don't have permission!"
     invalid-slot: "&cHome slot must be between 1 and 5!"
 
+   team-home:
+    name: "&bTeam Home"
+    teleport: "&7Click to teleport to your team home."
+    create: "&7Click to set your team home."
+
   teleport:
     countdown: "&bTeleporting in &f%seconds%&b..."
     teleported: "&aYou have been teleported!"
@@ -44,6 +49,11 @@ tr:
     no-permission: "&cBu evi kullanma izniniz yok!"
     invalid-slot: "&cEv numarası 1-5 arasında olmalıdır!"
 
+  team-home:
+    name: "&bTakım Evi"
+    teleport: "&7Takım evine gitmek için tıkla."
+    create: "&7Takım evini ayarlamak için tıkla."
+  
   teleport:
     countdown: "&bIşınlanma &f%seconds% &bsaniye içinde..."
     teleported: "&aIşınlandınız!"
