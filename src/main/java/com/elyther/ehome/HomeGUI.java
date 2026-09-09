@@ -38,8 +38,8 @@ public class HomeGUI implements Listener {
 
     // Silmə düymələri
     private static final int[] DYE_SLOTS = {
-            19, 20, 21, 22, 23
-    };
+        20, 21, 22, 23, 24
+   };
 
     // =====================================================
     // CONSTRUCTOR
