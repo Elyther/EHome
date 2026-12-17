@@ -6,9 +6,7 @@ import io.papermc.paper.registry.data.dialog.DialogBase;
 import io.papermc.paper.registry.data.dialog.action.DialogAction;
 import io.papermc.paper.registry.data.dialog.body.DialogBody;
 import io.papermc.paper.registry.data.dialog.type.DialogType;
-import net.kyori.adventure.audience.Audience;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickCallback;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -40,7 +38,7 @@ public class HomeGUI {
         body.add(DialogBody.plainMessage(text("§bElytherSMP §8• §7Home management")));
 
         boolean teamHome = hasTeamHome(player);
-        buttons.add(commandButton(
+        buttons.add(button(
                 teamHome ? "§9Team Home §8• §bTeleport" : "§9Team Home §8• §aCreate",
                 teamHome ? "team home" : "team sethome"
         ));
@@ -53,11 +51,12 @@ public class HomeGUI {
 
             boolean exists = homeManager.hasHome(player.getUniqueId(), slot);
             if (exists) {
-                buttons.add(commandButton("§bHome " + slot + " §8• §fTeleport", "home " + slot));
-                buttons.add(deleteButton(slot));
+                buttons.add(button("§bHome " + slot + " §8• §fTeleport", "home " + slot));
+                // "ask" opens the confirmation dialog instead of deleting right away
+                buttons.add(button("§cDelete " + slot, "delhome " + slot + " ask"));
                 body.add(DialogBody.plainMessage(text("§bHome " + slot + " §8— §aSet")));
             } else {
-                buttons.add(commandButton("§aHome " + slot + " §8• §fCreate", "sethome " + slot));
+                buttons.add(button("§aHome " + slot + " §8• §fCreate", "sethome " + slot));
                 body.add(DialogBody.plainMessage(text("§bHome " + slot + " §8— §7Empty")));
             }
         }
@@ -84,9 +83,8 @@ public class HomeGUI {
                 .canCloseWithEscape(true)
                 .build();
 
-        // "No" runs /home with no arguments, which reopens the main dialog.
-        ActionButton yes = commandButton("§cYes, delete", "delhome " + slot);
-        ActionButton no = commandButton("§aCancel", "home");
+        ActionButton yes = button("§cYes, delete", "delhome " + slot);
+        ActionButton no = button("§aCancel", "home");
 
         Dialog dialog = Dialog.create(builder -> builder
                 .empty()
@@ -97,23 +95,7 @@ public class HomeGUI {
         player.showDialog(dialog);
     }
 
-    private ActionButton deleteButton(int slot) {
-        return ActionButton.builder(text("§cDelete " + slot))
-                .width(200)
-                .action(DialogAction.customClick(
-                        (response, audience) -> openConfirmFor(audience, slot),
-                        ClickCallback.Options.builder().build()))
-                .build();
-    }
-
-    private void openConfirmFor(Audience audience, int slot) {
-        if (audience instanceof Player player) {
-            // Run on the main thread to be safe.
-            Bukkit.getScheduler().runTask(plugin, () -> openDeleteConfirm(player, slot));
-        }
-    }
-
-    private ActionButton commandButton(String label, String command) {
+    private ActionButton button(String label, String command) {
         return ActionButton.builder(text(label))
                 .width(200)
                 .action(DialogAction.commandTemplate(command))
