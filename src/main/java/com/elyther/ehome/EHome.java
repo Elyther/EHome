@@ -8,6 +8,7 @@ public final class EHome extends JavaPlugin {
     private HomeStorage homeStorage;
     private HomeManager homeManager;
     private LanguageManager languageManager;
+    private HomeGUI homeGUI;
 
     @Override
     public void onEnable() {
@@ -20,6 +21,7 @@ public final class EHome extends JavaPlugin {
         homeStorage.createTable();
 
         homeManager = new HomeManager(this, homeStorage);
+        homeGUI = new HomeGUI(this, homeManager);
         getServer().getPluginManager().registerEvents(homeManager, this);
 
         HomeCommand homeCommand = new HomeCommand(this, homeManager);
@@ -57,6 +59,10 @@ public final class EHome extends JavaPlugin {
 
     public LanguageManager getLanguageManager() {
         return languageManager;
+    }
+
+    public HomeGUI getHomeGUI() {
+        return homeGUI;
     }
 
     public String color(String text) {
