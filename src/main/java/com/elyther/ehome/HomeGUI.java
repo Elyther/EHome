@@ -1,17 +1,17 @@
 package com.elyther.ehome;
 
+import com.elyther.ehome.EHome;
 import io.papermc.paper.dialog.Dialog;
-import io.papermc.paper.dialog.DialogBase;
-import io.papermc.paper.dialog.DialogType;
-import io.papermc.paper.dialog.body.DialogBody;
-import io.papermc.paper.dialog.action.DialogAction;
-import io.papermc.paper.dialog.action.ActionButton;
+import io.papermc.paper.registry.data.dialog.ActionButton;
+import io.papermc.paper.registry.data.dialog.DialogBase;
+import io.papermc.paper.registry.data.dialog.action.DialogAction;
+import io.papermc.paper.registry.data.dialog.body.DialogBody;
+import io.papermc.paper.registry.data.dialog.type.DialogType;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
-
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
